@@ -56,13 +56,7 @@ def ctl(c):
     return f'<label class="ck"><input type="checkbox" id="{i}"><span>{e(l)}' + (f"<small>{e(s)}</small>" if s else "") + "</span></label>"
 def group(n, cs):
     return f'<details class="grp" name="grp"><summary>{e(n)}<span class="cnt"></span></summary><div class="cols">' + "\n".join(ctl(c) for c in cs) + ("<p class='dim'>HMs can already be forgotten like other moves in this version of the game.</p>" if n=="Game rules" else "") + "</div></details>"
-top = '''<div class="opts">
-<label class="f">Shuffle code<input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false"><small>The same code and settings always give the same game.</small></label>
-<label class="f">Game player<select id="core"><option value="desmume2015">DeSmuME (faster)</option><option value="melonds">melonDS (more accurate)</option></select><small>For new games. Each game stays with the player it was started in, because their saves differ.</small></label>
-<label class="ck"><input type="checkbox" id="diff"><span>Give everyone who uses my link a different shuffle</span></label>
-</div>
-'''
 h = open("head.part", encoding="utf8").read()
-a = h.index('<div class="opts">'); b = h.index('<div class="row" style="margin-top:20px"><button type="button" id="dice">')
-h = h[:a] + top + "\n".join(group(*g) for g in G) + "\n" + h[b:]
+a = h.index("<!--opts-->") + 12; b = h.index("<!--/opts-->")
+h = h[:a] + "\n".join(group(*g) for g in G) + "\n" + h[b:]
 open("head.part", "w", encoding="utf8").write(h)

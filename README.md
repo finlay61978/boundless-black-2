@@ -9,3 +9,7 @@ A site and Windows app that patches your own Pokémon Black 2, shuffles it, and 
 - Optional `ICE_SERVERS` setting: a JSON list with a TURN relay, for players whose networks block direct video.
 
 Hack by magickappy. Starter details from BB2 Randomizer (MRLN) and Universal Pokémon Randomizer. The player is EmulatorJS (GPL), loaded from its own site. Not linked to Nintendo, Game Freak or The Pokémon Company.
+
+## Accounts
+
+Sign-in, saved runs and cloud saves live in `accounts.js`. Set `DATABASE_URL` to a Neon Postgres connection string to switch them on; tables are created by themselves. `DATA_FILE=accounts.json` keeps them in a file instead, for testing or a home server. With neither, players just pick a name and everything stays in their browser.

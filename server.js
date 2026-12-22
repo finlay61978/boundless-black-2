@@ -1,7 +1,8 @@
 // Boundless Black 2 server: serves the site and runs the rooms. No dependencies. Needs Node 18+.
-// It never receives game files or saves: only names, teams, chat, trades and connection setup.
+// It never receives game files: only names, teams, chat, trades, connection setup and, for signed-in players, their runs and in-game saves (accounts.js).
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const accounts = require("./accounts.js");
 const PORT = process.env.PORT || 8080, ROOT = path.join(__dirname, "public");
 const MAX_PLAYERS = 6, MAX_ROOMS = 500, KEEP_ROOM = 30 * 60e3, KEEP_SEAT = 5 * 60e3, MAX_MSG = 64 * 1024;
 const ORIGINS = (process.env.ALLOW_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -15,7 +16,8 @@ const okTeam = t => Array.isArray(t) ? t.slice(0, 6).filter(m => m && typeof m =
 /* ---- website ---- */
 const server = http.createServer((q, r) => {
   let p; try { p = decodeURIComponent(q.url.split("?")[0]); } catch { r.writeHead(400).end(); return; }
-  if (p === "/health") { r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" }); r.end(JSON.stringify({ ok: true, app: "bb2", rooms: rooms.size, build: BUILD })); return; }
+  if (p === "/health") { r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" }); r.end(JSON.stringify({ ok: true, app: "bb2", rooms: rooms.size, accounts: accounts.on, build: BUILD })); return; }
+  if (p.startsWith("/api/")) return accounts(q, r, String(q.headers["x-forwarded-for"] || q.socket.remoteAddress).split(",")[0].trim());
   if (q.method !== "GET" && q.method !== "HEAD") { r.writeHead(405).end(); return; }
   const f = path.join(ROOT, p === "/" ? "index.html" : p);
   if (!f.startsWith(ROOT + path.sep)) { r.writeHead(404).end(); return; }
@@ -72,7 +74,7 @@ const send = (c, m) => c && !c.closed && frame(c.s, 1, Buffer.from(JSON.stringif
 const all = (R, m) => { for (const p of R.people.values()) send(p.c, m); };
 /* the leader is whoever made the room; if they go, it's whoever has been here longest */
 const leader = R => { if (R.lead && R.people.get(R.lead)?.c) return R.lead; for (const [id, p] of R.people) if (p.c) { if (!R.lead || !R.people.has(R.lead)) R.lead = id; return id; } return R.lead; };
-const okGame = g => { if (!g || typeof g !== "object" || !/^[\w -]{1,24}$/.test(g.mode) || !g.set || typeof g.set !== "object") return null; const set = {}; for (const k of Object.keys(g.set).slice(0, 60)) if (/^[a-z0-9]{1,12}$/i.test(k) && ["string", "boolean"].includes(typeof g.set[k])) set[k] = typeof g.set[k] === "string" ? g.set[k].slice(0, 40) : g.set[k]; return { id: rnd(8), mode: g.mode, plain: !!g.plain, soul: !!g.soul, set }; };
+const okGame = g => { if (!g || typeof g !== "object" || !/^[\w -]{1,24}$/.test(g.mode) || !g.set || typeof g.set !== "object") return null; const set = {}; for (const k of Object.keys(g.set).slice(0, 60)) if (/^[a-z0-9]{1,12}$/i.test(k) && ["string", "boolean"].includes(typeof g.set[k])) set[k] = typeof g.set[k] === "string" ? g.set[k].slice(0, 40) : g.set[k]; return { id: rnd(8), mode: g.mode, name: String(g.name ?? "").replace(/[^\p{L}\p{N} '&!?._-]/gu, "").trim().slice(0, 32), plain: !!g.plain, soul: !!g.soul, set }; };
 const roll = R => all(R, { t: "roll", r: Object.fromEntries([...R.people].map(([id, p]) => [id, { name: p.name, team: p.team, here: !!p.c, away: p.away, n: p.n, ready: !!p.ready, playing: !!p.playing, lead: id === leader(R) }])) });
 function seat(c, R, id) { const p = R.people.get(id); if (p.c && p.c !== c) { send(p.c, { t: "bye", x: "You joined this room from another window." }); const o = p.c; p.c = null; o.room = null; setTimeout(o.end, 200); } p.c = c; p.left = 0; p.n++; p.away = false; R.idle = 0; c.room = R; c.id = id; send(c, { t: "in", room: R.code, id, key: p.key, name: p.name, ice: ICE }); roll(R); if (R.soul) send(c, { t: "soul", s: R.soul }); if (R.game) send(c, { t: "go", g: R.game, late: true }); else if (R.pick) send(c, { t: "pick", x: R.pick }); for (const d of R.deals.values()) if (d.state === "commit") pushCommit(R, d); }
 function gone(c) { const R = c.room, p = R && R.people.get(c.id); c.room = null; if (!p || p.c !== c) return; p.c = null; p.left = Date.now(); if (![...R.people.values()].some(x => x.c)) R.idle = Date.now(); for (const d of R.deals.values()) if (d.state !== "commit" && (d.a.id === c.id || d.b.id === c.id)) cancel(R, d, p.name + " lost connection"); roll(R); }
@@ -104,7 +106,7 @@ function got(c, m) {
   else if (m.t === "chat") { const x = String(m.x ?? "").slice(0, 300).trim(); if (x) all(R, { t: "chat", from: c.id, who: me.name, x }); }
   else if (m.t === "sig") { const to = R.people.get(String(m.to)); if (to && to.c && to !== me && m.d && typeof m.d === "object") send(to.c, { t: "sig", from: c.id, d: m.d }); }
   else if (m.t === "ready") { me.ready = !!m.v; me.playing = !!m.playing; roll(R); }
-  else if (m.t === "pick" && leader(R) === c.id) { R.pick = String(m.x ?? "").replace(/[^\w -]/g, "").slice(0, 24); all(R, { t: "pick", x: R.pick }); }
+  else if (m.t === "pick" && leader(R) === c.id) { R.pick = String(m.x ?? "").replace(/[^\w ,-]/g, "").slice(0, 60); all(R, { t: "pick", x: R.pick }); }
   else if (m.t === "go" && leader(R) === c.id) { const g = okGame(m.g); if (!g) return; R.game = g; all(R, { t: "go", g }); all(R, { t: "note", x: me.name + " started " + g.mode + "." }); if (g.soul && !R.soul) soulAsk(R, c, me, { k: "start" }); }
   else if (m.t === "away") { me.away = !!m.v; roll(R); }
   else if (m.t === "deal") trade(R, c, me, m);

@@ -1,6 +1,6 @@
 /* The fast player: melonDS, run by our Windows app (desktop/native). This file only does something inside that app, where window.BB2Native exists.
    main.js calls BB2Fast(hooks) once and gets back the few things it would otherwise ask EmulatorJS for. */
-if(window.BB2Native&&sessionStorage.getItem("bb2browser")!=="1")window.BB2Fast=({$,el,txt,line,LS,b64,un64,running,inRoom,over,remember})=>{
+if(window.BB2Native&&localStorage.getItem("bb2fast")==="1"&&sessionStorage.getItem("bb2browser")!=="1")window.BB2Fast=({$,el,txt,line,LS,b64,un64,running,inRoom,over,remember})=>{
 const A=window.BB2Native,ROM=536870912,STEP=8<<20,DIR="/data/saves/";
 let job=Promise.resolve(),box=null,pic=null,cap=null,film=null,last="",simple=false,wantFast=false;
 const N={ram:null,
@@ -15,14 +15,15 @@ const N={ram:null,
  async pull(){try{await job;N.ram=new Uint8Array(await A.ram())}catch{N.ram=null}},
  write:(at,slot,from,to)=>A.swap(at.map(a=>a+8+220*slot),from,to).catch(()=>false),
  fast(on){wantFast=on;A.turbo(on).catch(()=>{})},press(i,down){A.button(i,!!down).catch(()=>{})},focus(){A.focus().catch(()=>{})},
+async peek(){const s=await A.getSave(now()).catch(()=>null);return s&&s.bytes},
  path:id=>DIR+id+".sav",
  async save(){line("Getting your save…");const s=await A.getSave(now()).catch(()=>null);return s&&s.bytes},
  why(e){const c=/(\w+)$/.exec(String(e&&e.message)),t={space:"There isn't enough free space on this computer. The game needs about 1 GB.",blocked:"Windows or your antivirus stopped the game player from starting. Allow melonDS in Boundless Black 2, then try again.",damaged:"Part of the app is missing or damaged. Install the app again."}[c&&c[1]]||"The game player didn't start. Try once more.";box=null;slowWay();return t},
- ready(){const c=$("core");if(c){const l=c.closest("label");if(l)l.hidden=true}txt("minenote","Your saves are kept on this computer. Back them up now and then.");
+ ready(){const c=$("core");if(c){const l=c.closest("label");if(l)l.hidden=true}
   const k=document.querySelector(".keysbox p");if(k)k.textContent="Arrows move. Z is A, X is B, A is X, S is Y. Q and E are L and R. Enter is Start, V is Select. Hold Space for turbo. Click the bottom screen to touch it. Game controllers work too.";
   const k2=document.querySelectorAll(".keysbox p")[1];if(k2)k2.textContent="Click the game to give it the keyboard back after chatting. Press Esc to leave full screen. Save inside the game as normal.";
   const s=el("style",".playing.keys .keysbox{left:auto;right:auto;width:min(520px,90vw);bottom:62px}");document.head.append(s);
-  const n=sessionStorage.getItem("bb2note");if(n){sessionStorage.removeItem("bb2note");txt("minenote",n)}}};
+  const n=sessionStorage.getItem("bb2note");if(n){sessionStorage.removeItem("bb2note");line(n)}}};
 let id="";const now=()=>id;
 /* if the fast player can't run on this computer, the browser player is still there. The newest save goes with the game. */
 function slowWay(){if($("slowway"))return;const b=el("button","Use the browser player instead");b.type="button";b.id="slowway";b.style.marginTop="14px";b.onclick=async()=>{b.disabled=true;try{const s=await A.getSave(id);if(s){LS.set("bb2pend:"+id,JSON.stringify({path:N.path(id),save:b64(s.bytes)}));if(game)remember({...game,core:"melonds"})}}catch{}sessionStorage.setItem("bb2browser","1");over();location.reload()};$("err").after(b)}
