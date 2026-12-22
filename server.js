@@ -2,7 +2,7 @@
 // It never receives game files: only names, teams, chat, trades, connection setup and, for signed-in players, their runs and in-game saves (accounts.js).
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
-const accounts = require("./accounts.js");
+const accounts = require("./accounts.js"), zlib = require("zlib"), packed = new Map();
 const PORT = process.env.PORT || 8080, ROOT = path.join(__dirname, "public");
 const MAX_PLAYERS = 6, MAX_ROOMS = 500, KEEP_ROOM = 30 * 60e3, KEEP_SEAT = 5 * 60e3, MAX_MSG = 64 * 1024;
 const ORIGINS = (process.env.ALLOW_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -23,8 +23,10 @@ const server = http.createServer((q, r) => {
   if (!f.startsWith(ROOT + path.sep)) { r.writeHead(404).end(); return; }
   fs.readFile(f, (e, d) => {
     if (e) { r.writeHead(404, { "content-type": "text/plain" }).end("Not found"); return; }
-    r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "content-length": d.length, "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "credentialless", "cross-origin-resource-policy": "same-origin" });
-    r.end(q.method === "HEAD" ? undefined : d);
+    /* text is sent packed; the battle engine shrinks from 1.5 MB to 0.3 */
+    const gz = /\bgzip\b/.test(q.headers["accept-encoding"] || "") && /\.(html|js)$/.test(f), z = gz ? packed.get(f) || (packed.set(f, zlib.gzipSync(d)), packed.get(f)) : d;
+    r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "content-length": z.length, ...(gz ? { "content-encoding": "gzip" } : {}), "vary": "accept-encoding", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "credentialless", "cross-origin-resource-policy": "same-origin" });
+    r.end(q.method === "HEAD" ? undefined : z);
   });
 });
 

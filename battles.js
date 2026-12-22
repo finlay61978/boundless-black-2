@@ -6,6 +6,9 @@ const crypto = require("crypto");
 const MAX_STEPS = 600, SLOW = 90e3, GONE = 45e3, MIN = 2;
 /* every pairing once, in as few rounds as possible; with an odd number someone sits out each round */
 function rounds(ids) { const a = ids.slice(); if (a.length % 2) a.push(null); const n = a.length, out = []; for (let r = 0; r < n - 1; r++) { const x = []; for (let i = 0; i < n / 2; i++) { const p = a[i], q = a[n - 1 - i]; if (p && q) x.push(r % 2 ? [q, p] : [p, q]); } out.push(x); a.splice(1, 0, a.pop()); } return out; }
+/* only the fields a battle uses, each within what the game allows */
+const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, word = (v, n) => typeof v === "string" && v.length <= n && !/[|,\n\r]/.test(v);
+function okTeam(t) { if (!Array.isArray(t) || !t.length || t.length > 6) return null; const out = []; for (const m of t) { if (!m || typeof m !== "object" || !int(m.sp, 1, 1085) || !int(m.level, 1, 100) || !int(m.happiness, 0, 255) || !word(m.name, 12) || !m.name || !word(m.species, 40) || !word(m.ability, 40) || !word(m.item, 40) || !word(m.nature, 10) || !["M", "F", "N"].includes(m.gender) || !Array.isArray(m.moves) || m.moves.length > 4 || !m.moves.every(x => typeof x === "string" && /^[a-z0-9]{1,40}$/.test(x)) || !m.real) return null; const real = {}; for (const s of ["hp", "atk", "def", "spa", "spd", "spe"]) { if (!int(m.real[s], 1, 999)) return null; real[s] = m.real[s]; } out.push({ sp: m.sp, shiny: !!m.shiny, name: m.name, species: m.species, level: m.level, ability: m.ability, item: m.item, moves: m.moves.slice(), nature: m.nature, gender: m.gender, happiness: m.happiness, real }); } return out; }
 module.exports = ({ all, send, leader, rnd }) => {
   const seed = () => Array.from(crypto.randomBytes(16)).map(x => x.toString(16).padStart(2, "0")).join("");
   const here = R => [...R.people].filter(([, p]) => p.c && p.playing);
@@ -32,7 +35,7 @@ module.exports = ({ all, send, leader, rnd }) => {
     /* badges only ever count up. The first count from everyone is where the run starts, so old badges don't set off a battle */
     if (m.k === "badge") { const n = m.n; if (!Number.isInteger(n) || n < 0 || n > 8) return; me.badges = n; const h = here(R); if (h.length < MIN || h.some(([, p]) => !Number.isInteger(p.badges))) return; const low = Math.min(...h.map(([, p]) => p.badges)); if (!Number.isInteger(R.badge)) { R.badge = low; return; } if (low > R.badge && (!C || C.state === "done")) { R.badge = low; call(R, "", "Badge " + low + " battle", R.even); } return; }
     if (!C || m.id !== C.id) return;
-    if (m.k === "in" && C.state === "ask") { if (!Array.isArray(m.team) || !m.team.length || m.team.length > 6 || !m.team.every(x => typeof x === "string" && /^[A-Za-z0-9+/]{294}==$|^[A-Za-z0-9+/]{293}[A-Za-z0-9+/=]{3}$/.test(x))) return no("Your team couldn't be read."); C.teams[c.id] = m.team.slice(); C.names[c.id] = me.name; C.out = C.out.filter(x => x !== c.id); return ready(R); }
+    if (m.k === "in" && C.state === "ask") { const team = okTeam(m.team); if (!team) return no("Your team couldn't be read."); C.teams[c.id] = team; C.names[c.id] = me.name; C.out = C.out.filter(x => x !== c.id); return ready(R); }
     if (m.k === "out" && C.state === "ask") { delete C.teams[c.id]; if (!C.out.includes(c.id)) C.out.push(c.id); return ready(R); }
     if (m.k === "begin" && C.state === "ask") { if (!lead) return no("Only the host can start it."); return Object.keys(C.teams).length < MIN ? no("Two of you need to be in first.") : begin(R); }
     if (m.k === "end") { if (!lead) return no("Only the host can stop it."); if (C.state === "done") return; R.cup = null; show(R); return note(R, me.name + " called off the battle."); }

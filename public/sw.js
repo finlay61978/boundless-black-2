@@ -1,5 +1,5 @@
 // Keeps the app and the emulator on this device so it opens quickly. Game files are never handled here.
-const V = "bb2-14", CORE = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const V = "bb2-15", CORE = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE))); self.skipWaiting(); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
