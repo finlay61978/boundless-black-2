@@ -39,15 +39,31 @@ section{padding:clamp(32px,5vw,60px) 0}
 .drop{position:relative;z-index:1;display:block;background:var(--bg);border:2px dashed var(--mid);border-radius:10px;padding:22px;max-width:640px;cursor:pointer}
 .drop.over{border-color:var(--hot);border-style:solid}.drop b{font-size:20px;font-weight:600;display:block}.drop.small{padding:12px 18px;max-width:340px}.drop.small b{display:none}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.drop:focus-within{outline:3px solid var(--hot);outline-offset:3px}
-#banner,#phone{position:relative;z-index:1;background:var(--bg);border-radius:10px;padding:20px 22px;max-width:640px;margin-bottom:18px}#banner{border:2px solid var(--hot)}
-#banner h2{font-size:24px}#banner p,#phone p{margin:8px 0}#banner input{max-width:220px}
+#party,#phone{position:relative;z-index:1;margin-top:20px;background:var(--bg);border-radius:12px;padding:22px 24px;max-width:820px;margin-bottom:16px}
+#party h2{font-size:26px;margin-right:auto}#party p{margin:6px 0}.pf{display:block;font-weight:600;margin:14px 0}.pf input{margin-top:6px;font-weight:400;max-width:280px;display:block}#code2{width:140px}
+#plist{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}#plist li{background:var(--soft);border-radius:8px;padding:10px 14px}#plist b{display:block;overflow-wrap:anywhere}#plist span{font-size:16px;color:var(--dim)}#plist .ok{color:var(--ink)}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px;margin:12px 0}.modes button{display:block;text-align:left;padding:12px 16px;font-size:18px}.modes small{display:block;font-weight:400;font-size:15px;line-height:1.35;margin-top:3px}
+#party.room~#drop{max-width:820px}
 </style>
 <header class="hero"><div class="in">
 <h1 id="hello">Boundless Black&nbsp;2, ready to play</h1>
-<p>Add your own copy of Pokémon Black 2. Patch it, shuffle it and play it right here, in a private room with your friends.</p>
+<p id="lead">Play a shuffled Boundless Black 2 with friends. One of you hosts and picks the game, everyone else just joins.</p>
 <div id="phone" hidden><p><b>This works best on a computer.</b> Most phones run out of memory while loading the game.</p><button type="button" id="phonelink">Copy the link for my computer</button></div>
-<div id="banner" hidden><h2>You're invited to room <span id="bannercode"></span></h2><p>Join now, then add your Black 2 file and press play. Your friend's shuffle is already set up.</p>
-<div class="row"><input type="text" id="me2" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button class="go" type="button" id="joinb">Join the room</button></div><p id="bannernote" role="status" class="dim"></p></div>
+<div id="party">
+<div id="pout"><h2 id="ptitle">Play with friends</h2>
+<label class="pf">Your name<input type="text" id="me2" maxlength="16" autocomplete="nickname"></label>
+<div class="row"><button class="go" type="button" id="hostb">Host a game</button><button class="go" type="button" id="joinb" hidden>Join the game</button><span id="orcode" class="row"><span>or join one</span><input type="text" id="code2" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off" spellcheck="false"><button type="button" id="joinc">Join</button></span></div>
+<p id="bannernote" role="status" class="dim"></p><p style="margin-top:10px"><a href="#shuffle" id="solo">Play on my own instead</a></p></div>
+<div id="pin" hidden>
+<div class="row"><h2 id="pname">Your game</h2><button type="button" id="invite2">Copy invite link</button><button type="button" id="leave2">Leave</button></div>
+<ul id="plist"></ul>
+<div id="pneed" hidden><p><b>One thing before you can play: your Black 2 file.</b> You only do this once.</p></div>
+<div id="plead" hidden><h3>Choose a game</h3><div class="modes" id="modes"></div>
+<label class="ck"><input type="checkbox" id="same" checked><span>Everyone gets the same shuffle</span></label>
+<div class="row"><button class="go" type="button" id="startall">Start for everyone</button><span id="startnote" class="dim" role="status"></span></div></div>
+<p id="pwait" role="status" hidden></p>
+<button class="go" type="button" id="pback" hidden>Go to the game</button></div>
+</div>
 <label class="drop" id="drop"><b>Choose your Black 2 file</b><span class="dim" id="dropnote">Drop a .nds or .zip here. An already patched Boundless Black 2 file works too.</span><input type="file" id="rom" accept=".nds,.zip"></label>
 </div>
 <svg viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -86,7 +102,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;padding:10px 0}
 .ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(28px,4vw,56px)}.ways p{margin-top:8px}
 </style>
 <section id="shuffle"><div class="in">
-<h2>Start a new game</h2>
+<h2>Play on your own, or set up a custom game</h2>
 <div class="pre"><button type="button" data-p="light">Light<small>New wild Pokémon and starters. Trainers stay the same.</small></button><button type="button" data-p="classic">Classic<small>Wild Pokémon, starters and trainers, all matched for strength.</small></button><button type="button" data-p="hard">Hard<small>Tougher trainers with better moves, items and full boss teams.</small></button><button type="button" data-p="chaos">Chaos<small>Everything random, legendaries included.</small></button></div>
 <div class="row"><button class="go" id="playit" disabled>Play this shuffle</button><button type="button" id="plain" disabled>Play without shuffling</button><span id="nogame" class="dim">Add your game at the top first.</span><span id="hint" class="dim" role="status"></span></div>
 <h3 style="margin-top:30px">Settings</h3>
@@ -762,7 +778,7 @@ let base=null,game=null,places=[],spoiler="",busy=false,then=null,names=[],playi
 
 /* ---- status panel ---- */
 const say=(t,s,p)=>{txt("stitle",t);if(s!==undefined)txt("stext",s);$("barw").hidden=p===undefined;if(p!==undefined){const n=Math.round(p*100);$("bar").style.width=n+"%";$("barw").setAttribute("aria-valuenow",n)}if(playing&&!started){txt("idle",t+(p!==undefined?" "+Math.round(p*100)+"%":""))}};
-const btns=()=>{for(const i of["playit","plain"])$(i).disabled=!game||busy||playing;$("run").disabled=!game||busy;$("nogame").hidden=!!game;drawGames()};
+const btns=()=>{party();for(const i of["playit","plain"])$(i).disabled=!game||busy||playing;$("run").disabled=!game||busy;$("nogame").hidden=!!game;drawGames()};
 const fail=(t,title)=>{busy=false;then=null;if(playing&&!started)leavePlay(true);$("err").textContent=t;$("err").hidden=false;$("barw").hidden=true;txt("stitle",title||(game?"Something went wrong":"That didn't work"));btns();$("err").scrollIntoView({block:"center"})};
 const w=new Worker(URL.createObjectURL(new Blob([$("core-src").textContent],{type:"text/javascript"})));
 w.onerror=()=>fail("Something went wrong in the browser. Reload the page, or try Chrome or Edge on a computer.");
@@ -772,12 +788,12 @@ const store={
  async put(b){try{const q=navigator.storage.estimate&&await navigator.storage.estimate();if(q&&q.quota-q.usage<b.size*1.02)return"space";const d=await navigator.storage.getDirectory(),f=await d.getFileHandle("bb2.nds",{create:true}),s=await f.createWritable();await b.stream().pipeTo(s);if((await f.getFile()).size!==b.size)throw 0;LS.set("bb2ok","1");return""}catch(e){await this.del();return e&&e.name==="QuotaExceededError"?"space":"blocked"}},
  async get(){try{if(!LS.get("bb2ok"))return null;const f=await(await(await navigator.storage.getDirectory()).getFileHandle("bb2.nds")).getFile();return f.size===536870912?f:null}catch{return null}},
  async del(){LS.del("bb2ok");try{await(await navigator.storage.getDirectory()).removeEntry("bb2.nds");return true}catch{return false}}};
-async function ready(b,s,keep){busy=false;game=b;say("Your game is ready",s);$("saverow").hidden=false;$("patchrow").hidden=true;$("drop").classList.add("small");txt("dropnote","Use a different file");btns();w.postMessage({cmd:"names",file:b});
+async function ready(b,s,keep){busy=false;game=b;say("Your game is ready",s);$("saverow").hidden=false;$("patchrow").hidden=true;$("drop").classList.add("small");txt("dropnote","Use a different file");btns();w.postMessage({cmd:"names",file:b});launch();
  if(keep){txt("stext",s+" Saving it in this browser for next time…");const e=await store.put(b);if(game!==b)return;txt("stext",e?s+(e==="space"?" There isn't enough free space to keep it in this browser, so save the patched game to your computer and add that next time.":" This browser won't keep it (private windows don't), so save the patched game to your computer and add that next time."):s+" It's kept in this browser, so you won't need to add it again.")}}
 const patch=p=>{busy=true;$("err").hidden=true;$("patchrow").hidden=true;say("Patching your game","This takes a minute or so. Keep this tab open.",0);w.postMessage({cmd:"patch",file:base,patch:p})};
 async function getPatch(){say("Downloading the patch","76 MB, straight from the creator's site.",0);try{const r=await fetch(PATCH);if(!r.ok)throw 0;const n=+r.headers.get("content-length")||76218083,rd=r.body.getReader(),c=[];let g=0;for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);g+=value.length;say("Downloading the patch",undefined,Math.min(1,g/n))}patch(new Blob(c))}catch{busy=false;say("Add the patch file","Your game is the right one, but the patch couldn't be downloaded automatically.");$("patchrow").hidden=false}}
 w.onmessage=({data:m})=>{if(m.err)return fail(m.err);if(m.p!==undefined)return say(m.t,undefined,m.p);
- if(m.done==="names"){names=m.names;places=m.places||[];draw();drawSoul();return}
+ if(m.done==="names"){sayReady();names=m.names;places=m.places||[];draw();drawSoul();return}
  if(m.done==="check"){if(m.kind==="bb2")ready(m.blob,"It's already patched, so go straight to playing.",true);else{base=m.blob;getPatch()}}
  if(m.done==="patch")ready(m.blob,"It's patched to version 1.1.0 and passed the creator's own check.",true);
  if(m.done==="shuffle"){busy=false;say("Your shuffle is ready","Start a new game on it, or carry on from your save.");spoiler=m.log;const l=[];const quiet=now&&now.hide||!now&&$("hide").checked;if(m.starters&&quiet)l.push("Your starters are a surprise");else if(m.starters)["Snivy","Tepig","Oshawott"].forEach((x,i)=>l.push(x+" is now "+m.starters[i]));if(m.wild)l.push(m.wild.toLocaleString()+" wild slots changed");if(m.trainers)l.push(m.trainers.toLocaleString()+" trainer Pokémon changed");$("reslist").replaceChildren(...l.map(t=>el("li",t)));$("res").hidden=false;if(m.starters&&!quiet)line("Your starters: "+m.starters.map((x,i)=>["Snivy","Tepig","Oshawott"][i]+" is "+x).join(", ")+".");btns();const f=then;then=null;f&&f(m.blob)}};
@@ -827,7 +843,7 @@ const enterPlay=()=>{document.body.classList.add("playing");$("resume").hidden=t
 async function begin(g){if(playing||busy||!game)return;
  if(navigator.locks){const got=await new Promise(y=>navigator.locks.request("bb2-"+g.id,{ifAvailable:true},l=>{y(!!l);return l?new Promise(()=>{}):null}).catch(()=>y(true)));if(!got)return fail("This game is already open in another tab. Close that one first, so your save isn't overwritten.","Already open")}
  try{if(navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch{}
- playing=true;now=g;btns();enterPlay();txt("idle",g.opts?"Shuffling":"Starting");
+ playing=true;now=g;btns();sayReady();enterPlay();txt("idle",g.opts?"Shuffling":"Starting");
  if(!g.opts)return play(game,g);if(nat&&await nat.has(g.id))return play(null,g);if(!shuffleThen(g.opts,b=>play(b,g)))leavePlay(true)}
 function play(blob,g){playing=true;now=g;remember(g);txt("idle","Starting. This can take a few seconds.");const box=el("div");box.id="game";$("screen").append(box);
  const begun=()=>{started=true;$("idle").hidden=true;for(const i of["full","fast","getsave"])$(i).disabled=false;net.video();if(!nat)steady();setInterval(flush,20000);setInterval(watch,2500);if(!nat)setInterval(speed,5000);focusGame();refit()};
@@ -889,13 +905,13 @@ const net={on:false,ws:null,me:"",code:"",key:"",people:new Map(),pcs:new Map(),
   s.onopen=()=>{this.tries=0;s.send(JSON.stringify(this.want))};s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}this.last=Date.now();try{this.got(m)}catch(x){console.error(x)}};
   s.onclose=()=>{if(this.ws!==s)return;this.ws=null;if(!this.on)return this.lobby("The room server isn't answering. It may be waking up, so try again in a minute.");txt("link","Reconnecting…");this.timer=setTimeout(()=>this.connect({t:"join",room:this.code,id:this.me,key:this.key,name:myName()}),Math.min(10000,500*2**this.tries++)*(0.7+Math.random()*.6))}},
  tell(m){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(m))},
- lobby(why){$("make").disabled=$("join").disabled=false;$("lobby").hidden=false;$("inroom").hidden=true;txt("roomnote",why);if(document.body.classList.contains("playing"))return;if(!$("banner").hidden)txt("bannernote",why)},
- leave(why){const s=this.ws;this.tell({t:"leave"});this.on=false;this.ws=null;s&&s.close();clearTimeout(this.timer);this.pcs.forEach(p=>p.pc.close());this.pcs.clear();this.people.clear();soul=null;drawSoul();try{sessionStorage.removeItem("bb2seat")}catch{}endDeal();draw();this.lobby(why||"You left the room.")},
+ lobby(why){$("make").disabled=$("join").disabled=false;$("lobby").hidden=false;$("inroom").hidden=true;txt("roomnote",why);party();if(why)txt("bannernote",why)},
+ leave(why){const s=this.ws;this.tell({t:"leave"});this.on=false;this.ws=null;s&&s.close();clearTimeout(this.timer);this.pcs.forEach(p=>p.pc.close());this.pcs.clear();this.people.clear();soul=null;roomGame=null;pending=null;picked="";party();drawSoul();try{sessionStorage.removeItem("bb2seat")}catch{}endDeal();draw();this.lobby(why||"You left the room.")},
  got(m){
   if(m.t==="no"){if(this.on&&!m.gone)return line(m.x);return this.leave(m.x)}if(m.t==="bye")return this.leave(m.x);
-  if(m.t==="in"){const again=this.on&&this.me===m.id;Object.assign(this,{on:true,me:m.id,code:m.room,key:m.key,ice:m.ice});try{sessionStorage.setItem("bb2seat",JSON.stringify({room:m.room,id:m.id,key:m.key}))}catch{}$("make").disabled=$("join").disabled=false;$("lobby").hidden=true;$("inroom").hidden=false;$("banner").hidden=true;txt("code",m.room);txt("link","");if(!again)$("log").replaceChildren();{const o=LS.json("bb2soul:"+this.code,null);if(o)this.tell({t:"soul",k:"restore",s:o})}if(team)this.tell({t:"team",team});if(deal)sayDeal({k:"status",id:deal.id});return}
-  if(m.t==="roll"){const r=Object.entries(m.r).slice(0,6),keep=new Set;for(const[k,p]of r){keep.add(k);const o=this.people.get(k)||{};if(o.n!==undefined&&o.n!==p.n)this.hang(k);this.people.set(k,{...o,name:String(p.name).slice(0,20),team:okTeam(p.team),here:!!p.here,away:!!p.away,n:p.n})}for(const k of this.people.keys())if(!keep.has(k)){this.people.delete(k);this.hang(k)}this.meet();return draw()}
-  if(m.t==="chat")return line(String(m.x).slice(0,300),m.from===this.me?"You":String(m.who).slice(0,20));if(m.t==="note")return line(String(m.x).slice(0,160));if(m.t==="soul")return gotSoul(m.s);if(m.t==="sig")return this.sig(String(m.from),m.d);if(m.t==="deal")return onDeal(m)},
+  if(m.t==="in"){const again=this.on&&this.me===m.id;Object.assign(this,{on:true,me:m.id,code:m.room,key:m.key,ice:m.ice});try{sessionStorage.setItem("bb2seat",JSON.stringify({room:m.room,id:m.id,key:m.key}))}catch{}$("make").disabled=$("join").disabled=false;$("lobby").hidden=true;$("inroom").hidden=false;sayReady();txt("code",m.room);txt("link","");if(!again)$("log").replaceChildren();{const o=LS.json("bb2soul:"+this.code,null);if(o)this.tell({t:"soul",k:"restore",s:o})}if(team)this.tell({t:"team",team});if(deal)sayDeal({k:"status",id:deal.id});return}
+  if(m.t==="roll"){const r=Object.entries(m.r).slice(0,6),keep=new Set;for(const[k,p]of r){keep.add(k);const o=this.people.get(k)||{};if(o.n!==undefined&&o.n!==p.n)this.hang(k);this.people.set(k,{...o,name:String(p.name).slice(0,20),team:okTeam(p.team),here:!!p.here,away:!!p.away,ready:!!p.ready,playing:!!p.playing,lead:!!p.lead,n:p.n})}for(const k of this.people.keys())if(!keep.has(k)){this.people.delete(k);this.hang(k)}this.meet();party();return draw()}
+  if(m.t==="chat")return line(String(m.x).slice(0,300),m.from===this.me?"You":String(m.who).slice(0,20));if(m.t==="note")return line(String(m.x).slice(0,160));if(m.t==="soul")return gotSoul(m.s);if(m.t==="pick"){picked=String(m.x);return party()}if(m.t==="go")return gotGame(m.g,m.late);if(m.t==="sig")return this.sig(String(m.from),m.d);if(m.t==="deal")return onDeal(m)},
  media(){if(!this.stream){const c=el("canvas");c.width=128;c.height=192;const x=c.getContext("2d"),d=()=>{x.fillStyle="#173540";x.fillRect(0,0,128,192)};d();this.idle=setInterval(d,1000);this.stream=c.captureStream(2)}return this.stream},
  video(){const c=document.querySelector("#game canvas");if(!c||!c.captureStream)return;clearInterval(this.idle);this.stream=c.captureStream(15);const t=this.stream.getVideoTracks()[0];this.pcs.forEach(p=>{const s=p.pc.getSenders()[0];s&&s.replaceTrack(t).catch(()=>{});this.cap(p.pc)})},
  cap(pc){const s=pc.getSenders()[0];if(!s||!s.getParameters)return;const p=s.getParameters();if(!p.encodings||!p.encodings.length)return;Object.assign(p.encodings[0],{maxBitrate:400000,maxFramerate:15,scaleResolutionDownBy:this.pcs.size>2?1.5:1});s.setParameters(p).catch(()=>{})},
@@ -913,6 +929,26 @@ const line=(t,who)=>{const l=$("log"),low=l.scrollHeight-l.scrollTop-l.clientHei
 const label=m=>m.egg?"Egg":"Lv "+m.lv+" "+(names[m.sp]||"No. "+m.sp)+(m.nick&&m.nick.toLowerCase()!==(names[m.sp]||"").toLowerCase()?" ("+m.nick+")":"");
 function draw(){const box=$("mates"),keep={};box.querySelectorAll(".mate").forEach(e=>keep[e.dataset.k]=e);let n=0;for(const[k,p]of net.people){if(k===net.me)continue;n++;let e=keep[k];delete keep[k];if(!e){e=el("div",undefined,"mate");e.dataset.k=k;const v=el("video");v.muted=v.autoplay=v.playsInline=true;e.append(v,el("b"),el("ul"),btn("Trade",()=>openTrade(k)));box.append(e)}const v=e.querySelector("video"),b=e.querySelector("button");if(p.stream&&v.srcObject!==p.stream){v.srcObject=p.stream;v.play().catch(()=>{})}v.setAttribute("aria-label",p.name+"'s screen");txtE(e.querySelector("b"),p.name+(p.here?p.away?" (away)":"":" (reconnecting)"));b.setAttribute("aria-label","Trade with "+p.name);b.disabled=!p.here||!p.team||!team;e.querySelector("ul").replaceChildren(...(p.team?p.team.map(m=>{const x=lostPid(p.name.toLowerCase()).has(m.pid);return el("li",label(m)+(x?", lost":m.hp||m.egg?"":", fainted"),x?"must":"")}):[el("li","No team yet")]))}Object.values(keep).forEach(e=>e.remove());$("alone").hidden=n>0;if(tradeWith&&!net.people.has(tradeWith)){$("trade").hidden=true;tradeWith=null}}
 const txtE=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+
+/* ---- the lobby: the leader picks a game and starts it for everyone ---- */
+let roomGame=null,pending=null,picked="",mode="Adventure";
+const MODES=[["Adventure","Shuffled wild Pokémon, starters and trainers.","classic"],["Soul link","Your catches are linked. If one faints, so does its partner.","classic",{soul:true}],["Race","Same start for all. First to become Champion wins.","classic"],["Hard","Tougher trainers and full boss teams.","hard"],["Chaos","Everything random, legendaries included.","chaos"],["Original","Boundless Black 2 with no shuffle.","",{plain:true}],["Custom","Uses the settings further down this page.","custom"]];
+$("modes").append(...MODES.map(([n,d])=>{const b=btn(n,()=>{mode=n;net.tell({t:"pick",x:n});if(n==="Custom")$("shuffle").scrollIntoView();party()});b.append(el("small",d));b.dataset.m=n;return b}));
+const boss=()=>{const p=net.people.get(net.me);return!!p&&p.lead};
+const sayReady=()=>net.tell({t:"ready",v:!!game,playing});
+function party(){const on=net.on;$("party").classList.toggle("room",on);$("pout").hidden=on;$("pin").hidden=!on;$("lead").hidden=on;
+ if(!on){const i=!!invite;txt("ptitle",i?"You're invited to play":"Play with friends");$("joinb").hidden=!i;$("hostb").hidden=$("orcode").hidden=i;$("drop").hidden=false;return}
+ const all=[...net.people.values()],lead=all.find(p=>p.lead),mine=boss(),gone=!!roomGame;txt("pname",mine?"Your room, "+net.code:(lead?lead.name+"'s room, ":"Room ")+net.code);
+ $("plist").replaceChildren(...all.map(p=>{const li=el("li"),me=net.people.get(net.me)===p;li.append(el("b",p.name+(me?" (you)":"")+(p.lead?", host":"")),el("span",!p.here?"Reconnecting":p.playing?"Playing":p.ready?"Ready":"Adding their game",p.ready?"ok":""));return li}));
+ $("pneed").hidden=!!game||busy;$("drop").hidden=!!game;$("plead").hidden=!mine||gone&&playing;$("modes").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===mode));$("same").parentElement.hidden=mode==="Original";
+ const here=all.filter(p=>p.here),n=here.filter(p=>p.ready).length;$("startall").disabled=!game||playing;txt("startall",gone?"Start a new game for everyone":"Start for everyone");txt("startnote",!game?"Add your own game file first.":n<here.length?n+" of "+here.length+" ready. Anyone still adding their file joins when it's done.":here.length>1?"Everyone's ready.":"Send the invite link to your friends.");
+ const w=$("pwait"),who=lead?lead.name:"The host";w.hidden=mine&&!pending||playing;txt("pwait",pending?(game?"Starting "+pending.mode+"…":pending.mode+" has started. It opens as soon as you add your file."):picked?who+" is setting up "+picked+". It starts by itself.":who+" is choosing a game. It starts by itself.");$("pback").hidden=!playing}
+$("startall").onclick=()=>{const M=MODES.find(x=>x[0]===mode),x=M[3]||{};if(M[2]!=="custom"){if(M[2])set({...PRE[M[2]]});$("seed").value=rnd(8)}else{seedy();if(nothing(real()))return txt("startnote","Choose at least one thing to shuffle in the settings below.")}$("diff").checked=!$("same").checked;const o=get();net.tell({t:"go",g:{mode,plain:!!x.plain,soul:!!x.soul,set:o}})};
+/* the room's game: every player's page builds it from the same settings */
+function gotGame(g,late){if(!g||typeof g.set!=="object")return;if(roomGame&&roomGame.id===g.id)return;roomGame=g;if(playing){if(!late)line("The host started a new game: "+String(g.mode).slice(0,24)+". Save, then reload this page to join it.");return}pending=g;party();launch()}
+function launch(){if(!pending||playing||busy||!game)return;const g=pending;pending=null;let r;if(g.plain)r={id:"bb2-plain",label:"No shuffle",opts:null,ver:0,core:$("core").value};else{set({...DEF,...g.set});r=newGame()}
+ const old=gamesList().find(x=>x.id===r.id);begin(old||{...r,label:String(g.mode).slice(0,24)+(g.plain?"":", "+String(g.set.seed).slice(0,12))})}
+$("invite2").onclick=e=>copy(location.href.split("#")[0].split("?")[0]+"#room="+net.code,e.currentTarget);twice($("leave2"),"Leave the room?",()=>net.leave());$("pback").onclick=()=>enterPlay();
 
 /* ---- soul link ---- */
 let soul=null,tab="chat";const meKey=()=>{const p=net.people.get(net.me);return p?p.name.toLowerCase():""};
@@ -957,20 +993,20 @@ async function onDeal(m){const O=$("offer");
 function write(c,slot,from,to){if(nat)return nat.write(c.at,slot,from,to);const H=heap(),n=H.length;const at=c.at.map(a=>a+8+220*slot).filter(o=>Number.isInteger(o)&&o>0&&o+220<=n&&from.every((x,i)=>H[o+i]===x));if(!at.length||at.length!==c.at.length)return false;for(const o of at)H.set(to,o);return true}
 
 /* ---- room controls ---- */
-const named=()=>{const n=myName();if(!n){txt("roomnote","Type your name first.");txt("bannernote","Type your name first.");($("banner").hidden?$("me"):$("me2")).focus();return""}LS.set("bb2name",n);return n};
-const go=m=>{if(net.on)return;const name=named();if(!name)return;$("make").disabled=$("join").disabled=true;txt("roomnote","Connecting…");txt("bannernote","Connecting…");net.connect({...m,name})};
+const named=()=>{const n=myName();if(!n){txt("roomnote","Type your name first.");txt("bannernote","Type your name first.");(document.body.classList.contains("playing")?$("me"):$("me2")).focus();return""}LS.set("bb2name",n);return n};
+const go=m=>{if(net.on)return;const name=named();if(!name)return;$("make").disabled=$("join").disabled=true;txt("roomnote","Connecting…");txt("bannernote","Connecting. The server can take up to a minute to wake up.");net.connect({...m,name})};
 $("make").onclick=()=>go({t:"make"});$("join").onclick=()=>{const c=$("room").value.trim().toUpperCase();if(c.length!==8)return txt("roomnote","Type the 8-character code your friend sent.");go({t:"join",room:c})};
-twice($("leave"),"Leave the room?",()=>net.leave());$("invite").onclick=e=>{seedy();copy(link(net.code),e.currentTarget)};
+twice($("leave"),"Leave the room?",()=>net.leave());$("invite").onclick=e=>copy(location.href.split("#")[0].split("?")[0]+"#room="+net.code,e.currentTarget);
 $("chat").onsubmit=e=>{e.preventDefault();const x=$("msg").value.trim();if(x)net.tell({t:"chat",x});$("msg").value=""};
-for(const i of["msg","me","me2","room","seed"])for(const k of["keydown","keyup","keypress"])$(i).addEventListener(k,e=>e.stopPropagation());
-$("me2").oninput=()=>$("me").value=$("me2").value;$("me").oninput=()=>$("me2").value=$("me").value;$("joinb").onclick=()=>go({t:"join",room:invite});
+for(const i of["msg","me","me2","room","seed","code2"])for(const k of["keydown","keyup","keypress"])$(i).addEventListener(k,e=>e.stopPropagation());
+$("me2").oninput=()=>$("me").value=$("me2").value;$("me").oninput=()=>$("me2").value=$("me").value;$("joinb").onclick=()=>go({t:"join",room:invite});$("hostb").onclick=()=>go({t:"make"});$("joinc").onclick=()=>{const c=$("code2").value.trim().toUpperCase();if(c.length!==8)return txt("bannernote","Type the 8-character code your friend sent.");go({t:"join",room:c})};$("me2").addEventListener("keydown",e=>{if(e.key==="Enter")(invite?$("joinb"):$("hostb")).click()});
 
 /* ---- start up ---- */
-function loadLink(){const q=new URLSearchParams(location.hash.slice(1));if(!q.has("seed")||playing)return false;set(Object.fromEntries(q));const c=(q.get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);if(c&&!net.on){invite=c;$("room").value=c;txt("bannercode",c);$("banner").hidden=false}txt("hint","Your friend's shuffle is loaded.");return true}
+function loadLink(){const q=new URLSearchParams(location.hash.slice(1));if(!q.has("seed")&&!q.has("room")||playing)return false;if(q.has("seed"))set(Object.fromEntries(q));const c=(q.get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);if(c&&!net.on){invite=c;$("room").value=c;party()}if(q.has("seed"))txt("hint","Your friend's shuffle is loaded.");return q.has("seed")}
 $("seed").value=rnd(8);set(PRE.classic);$("me").value=$("me2").value=LS.get("bb2name")||"";$("core").value=LS.get("bb2core2")||"desmume2015";$("core").onchange=()=>LS.set("bb2core2",$("core").value);
 if(!loadLink()){const o=LS.json("bb2opts",null);o&&set(o)}addEventListener("hashchange",loadLink);
 if(matchMedia("(pointer:coarse) and (max-width:820px)").matches)$("phone").hidden=false;$("phonelink").onclick=e=>copy(location.href,e.currentTarget);
-btns();store.get().then(f=>{if(f&&!game&&!busy){ready(f,"It was still in this browser from last time.",false);txt("hello",myName()?"Welcome back, "+myName():"Welcome back")}});
+party();btns();store.get().then(f=>{if(f&&!game&&!busy){ready(f,"It was still in this browser from last time.",false);txt("hello",myName()?"Welcome back, "+myName():"Welcome back")}});
 {const s=net.seat();if(s&&s.room&&s.key&&wsURL()){Object.assign(net,{on:true,code:s.room,me:s.id,key:s.key});net.connect({t:"join",room:s.room,id:s.id,key:s.key,name:myName()||"Player"})}}
 /* app install */
 let ask=null;if(nat)nat.ready();const standalone=matchMedia("(display-mode: standalone)").matches||/ BoundlessApp\//.test(navigator.userAgent);$("app").hidden=standalone;if(EXE){$("exe").href=EXE;$("exebox").hidden=false}addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;$("install").hidden=false;$("howto").hidden=true});$("install").onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;$("install").hidden=true};addEventListener("appinstalled",()=>{$("app").hidden=true});
