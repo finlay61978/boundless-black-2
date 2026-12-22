@@ -72,10 +72,10 @@ class Player extends EventEmitter {
     if (!c.pid) { await nap(50); throw oops("blocked"); }
     g.h = this.w.open(c.pid); g.job = this.w.tie(g.h); try { os.setPriority(c.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
     for (const t = Date.now(); ; await nap(g.hwnd ? 25 : 4)) {
-      if (g.dead) throw oops("closed"); if (Date.now() - t > 45000) throw oops("slow");
+      if (g.dead) { if (this.onMessage) await this.onMessage(g); throw oops("closed"); } if (Date.now() - t > 45000) throw oops("slow");
       if (!g.hwnd) { const w = this.w.windows(c.pid).find(x => /melonDS/.test(this.w.title(x))); if (w) { g.hwnd = w; this.w.veil(w); } continue; }
       if (RUN.test(this.w.title(g.hwnd))) break;
-      if (this.w.windows(c.pid).some(x => !this.w.same(x, g.hwnd) && this.w.owner(x) === Number(g.hwnd))) throw oops("message");
+      if (this.w.windows(c.pid).some(x => !this.w.same(x, g.hwnd) && this.w.owner(x) === Number(g.hwnd))) { if (this.onMessage) await this.onMessage(g); throw oops("message"); }
     }
     g.renderer = o.gl && this.w.child(g.hwnd) ? "opengl" : "software"; g.live = true;
     if (this.parent) this.w.adopt(g.hwnd, this.parent()); this.fit(true); await nap(60); this.w.unveil(g.hwnd);
