@@ -6,11 +6,11 @@ const PORT = process.env.PORT || 8080, ROOT = path.join(__dirname, "public");
 const MAX_PLAYERS = 6, MAX_ROOMS = 500, KEEP_ROOM = 30 * 60e3, KEEP_SEAT = 5 * 60e3, MAX_MSG = 64 * 1024;
 const ORIGINS = (process.env.ALLOW_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
-const rooms = new Map(), perIp = new Map();
+const started = Date.now(), rooms = new Map(), perIp = new Map();
 const rnd = n => Array.from(crypto.randomBytes(n), b => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b % 31]).join("");
 const clean = n => String(n ?? "").replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 16) || "Player";
 const ICE = (() => { try { return JSON.parse(process.env.ICE_SERVERS || "null"); } catch { return null; } })();
-const okTeam = t => Array.isArray(t) ? t.slice(0, 6).filter(m => m && typeof m === "object").map(m => ({ sp: m.sp | 0, lv: m.lv | 0, hp: m.hp | 0, mx: m.mx | 0, nick: String(m.nick ?? "").slice(0, 11), pid: m.pid >>> 0, ck: m.ck | 0, egg: !!m.egg })) : null;
+const okTeam = t => Array.isArray(t) ? t.slice(0, 6).filter(m => m && typeof m === "object").map(m => ({ sp: m.sp | 0, lv: m.lv | 0, hp: m.hp | 0, mx: m.mx | 0, nick: String(m.nick ?? "").slice(0, 11), pid: m.pid >>> 0, ck: m.ck | 0, egg: !!m.egg, loc: m.loc > 0 && m.loc < 1000 ? m.loc | 0 : 0 })) : null;
 
 /* ---- website ---- */
 const server = http.createServer((q, r) => {
@@ -71,7 +71,7 @@ const send = (c, m) => c && !c.closed && frame(c.s, 1, Buffer.from(JSON.stringif
 /* ---- rooms ---- */
 const all = (R, m) => { for (const p of R.people.values()) send(p.c, m); };
 const roll = R => all(R, { t: "roll", r: Object.fromEntries([...R.people].map(([id, p]) => [id, { name: p.name, team: p.team, here: !!p.c, away: p.away, n: p.n }])) });
-function seat(c, R, id) { const p = R.people.get(id); if (p.c && p.c !== c) { send(p.c, { t: "bye", x: "You joined this room from another window." }); const o = p.c; p.c = null; o.room = null; setTimeout(o.end, 200); } p.c = c; p.left = 0; p.n++; p.away = false; R.idle = 0; c.room = R; c.id = id; send(c, { t: "in", room: R.code, id, key: p.key, name: p.name, ice: ICE }); roll(R); for (const d of R.deals.values()) if (d.state === "commit") pushCommit(R, d); }
+function seat(c, R, id) { const p = R.people.get(id); if (p.c && p.c !== c) { send(p.c, { t: "bye", x: "You joined this room from another window." }); const o = p.c; p.c = null; o.room = null; setTimeout(o.end, 200); } p.c = c; p.left = 0; p.n++; p.away = false; R.idle = 0; c.room = R; c.id = id; send(c, { t: "in", room: R.code, id, key: p.key, name: p.name, ice: ICE }); roll(R); if (R.soul) send(c, { t: "soul", s: R.soul }); for (const d of R.deals.values()) if (d.state === "commit") pushCommit(R, d); }
 function gone(c) { const R = c.room, p = R && R.people.get(c.id); c.room = null; if (!p || p.c !== c) return; p.c = null; p.left = Date.now(); if (![...R.people.values()].some(x => x.c)) R.idle = Date.now(); for (const d of R.deals.values()) if (d.state !== "commit" && (d.a.id === c.id || d.b.id === c.id)) cancel(R, d, p.name + " lost connection"); roll(R); }
 function drop(R, id) { const p = R.people.get(id); if (!p) return; for (const d of R.deals.values()) if (d.a.id === id || d.b.id === id) d.state === "commit" ? undo(R, d) : cancel(R, d, p.name + " left"); R.people.delete(id); all(R, { t: "note", x: p.name + " left" }); roll(R); }
 function got(c, m) {
@@ -82,6 +82,11 @@ function got(c, m) {
     if (m.t === "make") { if (rooms.size >= MAX_ROOMS) return send(c, { t: "no", x: "The server is full right now. Try again later." }); let code; do code = rnd(8); while (rooms.has(code)); R = { code, people: new Map(), deals: new Map(), past: new Map(), idle: 0 }; rooms.set(code, R); }
     else {
       R = rooms.get(String(m.room).toUpperCase());
+      /* after a restart or a nap the server has forgotten its rooms: players who were in one bring it back with their old seat */
+      if (typeof m.id === "string" && /^[A-Z0-9]{12}$/.test(m.id) && typeof m.key === "string" && /^[A-Z0-9]{24}$/.test(m.key) && /^[A-Z0-9]{8}$/.test(String(m.room)) && Date.now() - started < 10 * 60e3) {
+        if (!R && rooms.size < MAX_ROOMS) { R = { code: String(m.room), people: new Map(), deals: new Map(), past: new Map(), idle: 0, revived: true }; rooms.set(R.code, R); }
+        if (R && R.revived && !R.people.has(m.id) && R.people.size < MAX_PLAYERS) { let name = clean(m.name); const names = new Set([...R.people.values()].map(p => p.name)); for (let i = 2, b = name; names.has(name); i++) name = b.slice(0, 13) + " " + i; R.people.set(m.id, { name, key: m.key, team: null, c: null, left: 0, away: false, n: 0 }); }
+      }
       if (!R) { if (++c.bad > 8) return c.end(); return send(c, { t: "no", gone: true, x: "No room has that code. Check it, or make a new room." }); }
       const old = R.people.get(String(m.id)); if (old && typeof m.key === "string" && old.key === m.key) return seat(c, R, String(m.id));
     }
@@ -90,12 +95,50 @@ function got(c, m) {
     const id = rnd(12); R.people.set(id, { name, key: rnd(24), team: null, c: null, left: 0, away: false, n: 0 }); seat(c, R, id); all(R, { t: "note", x: name + " joined" }); return;
   }
   const R = c.room, me = R.people.get(c.id);
-  if (m.t === "team") { me.team = okTeam(m.team); roll(R); }
+  if (m.t === "team") { me.team = okTeam(m.team); roll(R); soulTeam(R, me); }
+  else if (m.t === "soul") soulAsk(R, c, me, m);
   else if (m.t === "chat") { const x = String(m.x ?? "").slice(0, 300).trim(); if (x) all(R, { t: "chat", from: c.id, who: me.name, x }); }
   else if (m.t === "sig") { const to = R.people.get(String(m.to)); if (to && to.c && to !== me && m.d && typeof m.d === "object") send(to.c, { t: "sig", from: c.id, d: m.d }); }
   else if (m.t === "away") { me.away = !!m.v; roll(R); }
   else if (m.t === "deal") trade(R, c, me, m);
   else if (m.t === "leave") { const id = c.id; c.room = null; me.c = null; drop(R, id); if (!R.people.size) rooms.delete(R.code); }
+}
+
+/* ---- soul link: first catch in each place is linked between everyone; if one is lost, all of them are.
+   Players are known by name, so a run can carry on in a new room on another day. ---- */
+const who = p => p.name.toLowerCase();
+const soulOut = (R, note) => { all(R, { t: "soul", s: R.soul }); if (note) all(R, { t: "note", x: note, soul: true }); };
+const mon = m => ({ pid: m.pid >>> 0, sp: m.sp | 0, lv: m.lv | 0, nick: String(m.nick ?? "").slice(0, 11) });
+function soulTeam(R, p) {
+  const S = R.soul; if (!S || !p.team || !S.names[who(p)]) return; let change = false, note = "";
+  for (const m of p.team) {
+    if (m.egg || !m.loc || !m.pid) continue; const n = who(p); let L = S.links[m.loc];
+    /* a Pokémon already linked somewhere (traded or moved) keeps its first link */
+    const at = Object.keys(S.links).find(k => S.links[k].mons[n] && S.links[k].mons[n].pid === m.pid);
+    if (!at) { if (L && L.mons[n]) continue; if (!L) { if (Object.keys(S.links).length >= 400) continue; L = S.links[m.loc] = { mons: {}, dead: null }; } L.mons[n] = mon(m); change = true; }
+    else { L = S.links[at]; const o = L.mons[n]; if (o.sp !== m.sp || o.nick !== m.nick || o.lv !== m.lv) { Object.assign(o, mon(m)); change = true; } if (!L.dead && m.mx > 0 && m.hp === 0) { L.dead = { by: p.name, mon: m.nick, why: "fainted" }; change = true; note = p.name + "'s " + m.nick + " fainted. Its soul link is broken."; } }
+  }
+  if (change) soulOut(R, note);
+}
+function soulAsk(R, c, me, m) {
+  if (m.k === "start" && !R.soul) { R.soul = { id: rnd(10), on: Date.now(), force: m.force !== false, names: {}, links: {} }; for (const p of R.people.values()) R.soul.names[who(p)] = p.name; soulOut(R, me.name + " started a soul link."); for (const p of R.people.values()) soulTeam(R, p); return; }
+  if (m.k === "restore") { const o = okSoul(m.s); if (!o) return; const S = R.soul; if (S && S.id !== o.id) return send(c, { t: "note", x: "This room already has a different soul link." });
+    if (!S) { R.soul = o; soulOut(R, me.name + " brought back the soul link."); } else { let ch = false; for (const k in o.links) { const a = S.links[k], b = o.links[k]; if (!a) { S.links[k] = b; ch = true; } else { for (const n in b.mons) if (!a.mons[n]) { a.mons[n] = b.mons[n]; ch = true; } } } if (ch) soulOut(R); }
+    return; }
+  const S = R.soul; if (!S) return;
+  if (m.k === "join" && Object.keys(S.names).length < MAX_PLAYERS) { S.names[who(me)] = me.name; soulOut(R, me.name + " joined the soul link."); return soulTeam(R, me); }
+  if (m.k === "force") { S.force = !!m.v; return soulOut(R, me.name + (S.force ? " turned on" : " turned off") + " automatic fainting."); }
+  if (m.k === "end") { R.soul = null; all(R, { t: "soul", s: null }); return all(R, { t: "note", x: me.name + " ended the soul link." }); }
+  const L = Object.hasOwn(S.links, String(m.loc)) ? S.links[m.loc] : null; if (!L || !S.names[who(me)]) return;
+  if (m.k === "miss" && !L.mons[who(me)] && !L.dead) { L.dead = { by: me.name, mon: "", why: "missed" }; soulOut(R, me.name + " missed a catch, so that soul link is broken."); }
+  if (m.k === "mend" && L.dead) { L.dead = null; soulOut(R, me.name + " mended a soul link."); for (const p of R.people.values()) soulTeam(R, p); }
+}
+function okSoul(s) {
+  if (!s || typeof s !== "object" || !/^[A-Z0-9]{10}$/.test(s.id) || typeof s.names !== "object" || typeof s.links !== "object" || !s.names || !s.links) return null;
+  const o = { id: s.id, on: +s.on || Date.now(), force: !!s.force, names: {}, links: {} };
+  for (const v of Object.values(s.names).slice(0, MAX_PLAYERS)) { const n = clean(v); o.names[n.toLowerCase()] = n; }
+  for (const k of Object.keys(s.links).slice(0, 400)) { if (!/^[1-9]\d{0,2}$/.test(k)) continue; const L = s.links[k]; if (!L || typeof L.mons !== "object" || !L.mons) continue; const q = { mons: {}, dead: L.dead ? { by: clean(L.dead.by), mon: String(L.dead.mon ?? "").slice(0, 11), why: L.dead.why === "missed" ? "missed" : "fainted" } : null }; for (const n in o.names) if (Object.hasOwn(L.mons, n) && L.mons[n]) q.mons[n] = mon(L.mons[n]); o.links[k] = q; }
+  return o;
 }
 
 /* ---- trades: agreed by both, collected from both, then written on both, or undone on both ---- */

@@ -46,7 +46,7 @@ void run(void) {
     frame3d(f);
     int bar = f & 255; box((bar - 4) & 255, 180, 4, 0); box(bar, 180, 4, 3);
     if (ST[5]) { box(px, py, 6, 0); px = ST[3] & 255; py = ST[4] & 255; box(px, py, 6, 2); }
-    ST[2] = (~R16(0x04000130)) & 0x3ff; ST[11] |= ST[2]; ST[6] = R32(TEAM + 8);
+    ST[2] = ((~R16(0x04000130)) & 0x3ff) | ST[14] << 10; ST[11] |= ST[2]; ST[6] = R32(TEAM + 8);
     while (R16(0x04000006) >= 192) { work = work * 1664525 + 1013904223; ST[7]++; }
     while (R16(0x04000006) < 192) { for (int i = 0; i < 32; i++) work = (work << 7 | work >> 25) * 1664525 + f; ST[7]++; }
     ST[12] = work; ST[1] = ++f;

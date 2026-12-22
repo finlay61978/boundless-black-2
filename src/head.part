@@ -154,6 +154,15 @@ body:not(.playing) #screen:not(:has(#game)){aspect-ratio:auto;min-height:220px}b
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.two label{font-weight:600}.two input{margin-top:6px;font-weight:400}
 #trade,#offer{background:var(--bg);border:2px solid var(--hot);border-radius:10px;padding:18px;margin:16px 0}#trade label{display:block;margin:12px 0;font-weight:600}#offer p{margin:6px 0}#offer .row{margin-top:12px}
 #code{font-size:26px;font-weight:700;letter-spacing:.05em}
+.tabs button{min-height:40px;padding:6px 14px;font-size:15px}
+#soul{border:1.5px solid var(--field);border-radius:6px;padding:12px;font-size:15px;overflow:auto;max-height:420px;background:var(--bg)}#soul p{margin:0 0 10px}#soul table{border-collapse:collapse;width:100%}#soul th,#soul td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}#soul thead th{border-top:0}#soul tr.dead td{color:var(--dim);text-decoration:line-through}#soul tr.dead td:last-child,#soul tr.dead th{text-decoration:none}#soul button{min-height:36px;padding:4px 10px;font-size:14px}#soul .must{color:var(--hot);font-weight:600}
+.playing #soul:not([hidden]){flex:1 1 140px;max-height:none;min-height:110px}
+.mate li.must{color:var(--hot);font-weight:600}
+#pad{position:fixed;z-index:20;right:18px;bottom:18px;width:330px;background:#22343b;color:#eaf6f7;border-radius:22px;padding:10px 14px 16px;box-shadow:0 10px 34px #0008;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad header{display:flex;justify-content:space-between;align-items:center;cursor:move;font-size:15px;padding:2px 4px 8px}#pad header button{border:0;color:inherit;min-height:40px;padding:4px 10px;font-size:15px}
+#pad .r{display:flex;justify-content:space-between;align-items:center}#pad [data-b]{padding:0;border:0;background:#3d5a64;color:#fff;font-size:17px;min-height:0;justify-content:center}#pad [data-b].on{background:var(--hot);color:var(--hotink)}
+#pad .sh{width:96px;height:38px;border-radius:12px}#pad .cross{display:grid;grid-template:repeat(3,44px)/repeat(3,44px)}#pad .cross [data-b]{border-radius:8px}#pad .abxy [data-b]{border-radius:50%;margin:1px}#pad .mid [data-b]{height:34px;padding:0 14px;border-radius:17px;font-size:14px}#pad .mid{justify-content:center;gap:12px;margin-top:12px}
+@media(max-width:820px){#pad{right:0;left:0;bottom:0;width:auto;border-radius:18px 18px 0 0}#pad header{cursor:default}}
 /* play screen: the game and the room together, with no page scrolling */
 body.playing{overflow:hidden}
 body.playing>header,body.playing>footer,.playing main>section:not(#play){display:none}
@@ -179,8 +188,8 @@ body.playing>header,body.playing>footer,.playing main>section:not(#play){display
 <div class="stage">
 <div><div id="screen"><p id="idle" role="status">Your game appears here once you press play.</p></div>
 <button type="button" class="go" id="resume" style="margin-top:12px" hidden>Back to the game</button>
-<div class="row tools"><button type="button" id="full" disabled>Full screen</button><button type="button" id="fast" aria-pressed="false" disabled>Fast</button><button type="button" id="keysb" aria-expanded="false">Controls</button><button type="button" id="getsave" disabled>Back up save</button><button type="button" id="exit">Exit</button></div>
-<div class="keysbox"><p>Arrows move. Z is A, X is B, A is X, S is Y. Q and E are L and R. Enter is Start, V is Select. Click the bottom screen to touch it. Game controllers work too.</p><p style="margin-top:8px">If the picture freezes, click it. Save inside the game as normal.</p><p style="margin-top:8px" class="dim"><span id="rate"></span> <span id="saved"></span></p></div></div>
+<div class="row tools"><button type="button" id="fast" aria-pressed="false" disabled>Fast forward</button><button type="button" id="padb" aria-pressed="false">Controller</button><button type="button" id="full" disabled>Full screen</button><button type="button" id="keysb" aria-expanded="false">Keys</button><button type="button" id="getsave" disabled>Back up save</button><button type="button" id="exit">Exit</button></div>
+<div class="keysbox"><p>Arrows move. Z is A, X is B, A is X, S is Y. Q and E are L and R. Enter is Start, V is Select. Hold Space to fast forward. Click the bottom screen to touch it. Game controllers work too.</p><p style="margin-top:8px">If the picture freezes, click it. Save inside the game as normal.</p><p style="margin-top:8px" class="dim"><span id="rate"></span> <span id="saved"></span></p></div></div>
 <div>
 <div id="lobby"><p>Make a room and send the link. You'll see each other's screens and teams live, chat, and trade.</p>
 <div class="two"><label>Your name<input type="text" id="me" maxlength="16" autocomplete="nickname"></label><label>Room code<input type="text" id="room" maxlength="8" autocomplete="off" spellcheck="false" placeholder="To join one"></label></div>
@@ -189,6 +198,8 @@ body.playing>header,body.playing>footer,.playing main>section:not(#play){display
 <div id="inroom" hidden><p class="dim lab">Room code</p><div class="row"><span id="code"></span><button type="button" id="invite">Copy invite link</button><button type="button" id="leave">Leave</button><span id="link" class="dim" role="status"></span></div>
 <div id="offer" role="alert" hidden></div><div id="trade" role="dialog" hidden></div>
 <p id="alone" class="dim">No one else is here yet. Send the invite link.</p><div id="mates"></div>
+<div class="tabs row"><button type="button" id="tchat" aria-pressed="true">Chat</button><button type="button" id="tsoul" aria-pressed="false">Soul link</button></div>
+<div id="soul" hidden></div>
 <div id="log" role="log" tabindex="0" aria-label="Room chat"></div><form class="say" id="chat"><input type="text" id="msg" maxlength="300" aria-label="Message" autocomplete="off"><button>Send</button></form></div>
 </div></div></div></section>
 <section id="app" style="background:var(--soft)"><div class="in"><h2>Get the app</h2><div id="exebox" hidden><p style="margin:12px 0">On Windows, download the app and open the file. Windows will say it doesn't recognise it, because it isn't signed. Choose <b>More info</b>, then <b>Run anyway</b>.</p><p style="margin-bottom:22px"><a class="btn go" id="exe" href="#app">Download for Windows</a></p></div><p style="margin-top:10px">Install this page as an app and it opens in its own window from your desktop or Start menu. It works on Windows, Mac and Chromebook.</p><p style="margin-top:16px"><button type="button" class="go" id="install" hidden>Install the app</button><span id="howto">In Chrome or Edge, use the install icon at the right of the address bar. In Safari on a Mac, choose File, then Add to Dock.</span></p></div></section>
@@ -198,6 +209,11 @@ body.playing>header,body.playing>footer,.playing main>section:not(#play){display
 <div><h3>What you need</h3><p>A computer with a current version of Chrome, Edge or Firefox, at least 8 GB of memory and 2 GB of free space. Clearing your browser's data deletes your saves, so back them up.</p></div>
 </div></section>
 </main>
+<div id="pad" hidden role="group" aria-label="On-screen controller"><header><span>Controller</span><button type="button" id="padx">Close</button></header>
+<div class="r"><button type="button" class="sh" data-b="10">L</button><button type="button" class="sh" data-b="ff">Fast</button><button type="button" class="sh" data-b="11">R</button></div>
+<div class="r" style="margin-top:12px"><div class="cross"><i></i><button type="button" data-b="4" aria-label="Up">▲</button><i></i><button type="button" data-b="6" aria-label="Left">◀</button><i></i><button type="button" data-b="7" aria-label="Right">▶</button><i></i><button type="button" data-b="5" aria-label="Down">▼</button><i></i></div>
+<div class="cross abxy"><i></i><button type="button" data-b="9">X</button><i></i><button type="button" data-b="1">Y</button><i></i><button type="button" data-b="8">A</button><i></i><button type="button" data-b="0">B</button><i></i></div></div>
+<div class="r mid"><button type="button" data-b="2">Select</button><button type="button" data-b="3">Start</button></div></div>
 <footer style="background:var(--mid);color:#fff;padding:32px 0"><div class="in"><p style="max-width:none">Boundless Black 2 is by <a href="https://magickappy.github.io/boundless-black-2/">magickappy</a>. Starter script details come from the <a href="https://github.com/Landeel/BB2-Randomizer">BB2 Randomizer</a> by MRLN and the Universal Pokémon Randomizer. The player is <a href="https://emulatorjs.org/">EmulatorJS</a> with melonDS and DeSmuME, all free software under the GPL. This is a fan-made page with no link to Nintendo, Game Freak or The Pokémon Company, and it hosts no games.</p></div></footer>
 
 <script id="ram">
@@ -208,7 +224,9 @@ const RAM={
  read(H,o){const b=H.slice(o,o+220),v=new DataView(b.buffer),pid=v.getUint32(0,true),ck=v.getUint16(6,true);if(!pid&&!ck)return null;this.crypt(b,8,136,ck);let s=0;for(let i=8;i<136;i+=2)s+=v.getUint16(i,true);if((s&65535)!==ck)return null;
   this.crypt(b,136,220,pid);const ord=this.ORD[(pid>>>13&31)%24],at=c=>8+32*ord.indexOf(c),sp=v.getUint16(at("A"),true),lv=b[0x8c],hp=v.getUint16(0x8e,true),mx=v.getUint16(0x90,true);if(!sp||sp>1085||!lv||lv>100||!mx||hp>mx)return null;
   let nick="";for(let i=0;i<11;i++){const c=v.getUint16(at("C")+2*i,true);if(c===0xffff||!c)break;nick+=String.fromCharCode(c)}
-  return{sp,lv,hp,mx,nick,pid,ck,egg:!!(v.getUint32(at("B")+16,true)>>>30&1)}},
+  return{sp,lv,hp,mx,nick,pid,ck,loc:v.getUint16(at("D")+24,true),egg:!!(v.getUint32(at("B")+16,true)>>>30&1)}},
+ /* the same record with its HP set to 0 */
+ faint(b){const c=b.slice(),pid=new DataView(c.buffer).getUint32(0,true);this.crypt(c,136,220,pid);c[0x8e]=c[0x8f]=0;this.crypt(c,136,220,pid);return c},
  team(H,o){if(o+8+1320>H.length)return null;const v=new DataView(H.buffer,H.byteOffset+o,8);const n=v.getUint32(4,true);if(v.getUint32(0,true)!==6||n<1||n>6)return null;const t=[];for(let i=0;i<n;i++){const m=this.read(H,o+8+220*i);if(!m)return null;t.push(m)}return t},
  async find(get,rest){let o=0;const hits=[];for(;;){const H=get(),W=new Int32Array(H.buffer,H.byteOffset,H.length>>2),end=Math.min(W.length-1,o+(1<<20)),S=W.subarray(o,end);let i=-1;while((i=S.indexOf(6,i+1))>=0){const n=W[o+i+1];if(n>0&&n<7&&this.team(H,(o+i)*4))hits.push((o+i)*4)}o=end;if(end>=W.length-1)break;await rest()}
   /* a save file holds two copies 0x26000 apart; those must never be edited */
