@@ -19,8 +19,8 @@ if (mode === "crash") return crash();
   if (mode === "gl" && MESA) { for (const f of fs.readdirSync(MESA)) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(MESA, f), path.join(p.bin, f)); env.GALLIUM_DRIVER = "llvmpipe"; env.PATH = process.env.MESA_PATH + ";" + process.env.PATH; }
   p.onMessage = async g => { await nap(500); console.log("NOTE window text:", g.dead ? "exit code " + g.code : win32.windows(g.c.pid).map(x => win32.title(x) + " owner " + win32.owner(x) + JSON.stringify(win32.rect(x)))); I.shot("message-" + mode + "-" + g.gl); };
   const events = []; p.on("event", e => events.push(e)); p.want = { h: 768 };
-  t = Date.now(); let s = await p.start(ID, { gl: mode === "gl" ? undefined : false, env, scale: 4 }); ok("melonDS started", (Date.now() - t) + " ms, picture: " + s.renderer + (mode === "gl" ? " (asked for opengl)" : ""));
-  const toml = fs.readFileSync(path.join(p.bin, "portable", "melonDS.toml"), "utf8"); assert(/Enable = true\nMaxBlockSize/.test(toml));
+  p.onPhase = x => console.log("NOTE", x, Date.now() - t, "ms"); t = Date.now(); let s = await p.start(ID, { gl: mode === "gl" ? undefined : false, env, scale: 4 }); ok("melonDS started", (Date.now() - t) + " ms, picture: " + s.renderer + (mode === "gl" ? " (asked for opengl)" : ""));
+  const toml = fs.readFileSync(path.join(p.bin, "portable", "melonDS.toml"), "utf8"); assert(/\[JIT\][^[]*\nEnable = true/.test(toml));
   await wait(() => R.stat(p.ram()).frame > 120, 20000, "game running"); let st = R.stat(p.ram()); assert.equal(st.magic, R.MAGIC); ok("console memory found and read", JSON.stringify(st));
   t = performance.now(); for (let i = 0; i < 20; i++) p.ram(); ok("reading 4 MB of memory", ((performance.now() - t) / 20).toFixed(1) + " ms");
   p.origin = () => ({ x: 100, y: 0, w: 512, h: 740 }); p.show({ x: 0, y: 0, w: 480, h: 720 }); await nap(1200); const r = win32.rect(p.game.hwnd); assert.deepEqual(r, { x: 100, y: 0, w: 480, h: 720 }); I.shot("player-" + mode); ok("window has no title bar or menu and sits where asked", JSON.stringify(r));

@@ -202,6 +202,7 @@ btns();store.get().then(f=>{if(f&&!game&&!busy){ready(f,"It was still in this br
 /* app install */
 let ask=null;if(nat)nat.ready();const standalone=matchMedia("(display-mode: standalone)").matches||/ BoundlessApp\//.test(navigator.userAgent);$("app").hidden=standalone;if(EXE){$("exe").href=EXE;$("exebox").hidden=false}addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;$("install").hidden=false;$("howto").hidden=true});$("install").onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;$("install").hidden=true};addEventListener("appinstalled",()=>{$("app").hidden=true});
 if("serviceWorker"in navigator&&isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
-window.BB2={real,idNow:()=>newGame().id,net,watch,current,look,ready,play,begin,state:()=>({team,deal:deal&&deal.state,trading,playing,started,rate:lastFps,nat:!!nat});if(nat)window.BB2.drive={fast:on=>{fast=!on;$("fast").click()},press:nat.press}};
+window.BB2={real,idNow:()=>newGame().id,net,watch,current,look,ready,play,begin,state:()=>({team,deal:deal&&deal.state,trading,playing,started,rate:lastFps,nat:!!nat})};
+if(nat)window.BB2.drive={fast:on=>{if(fast!==!!on)$("fast").click()},press:nat.press};
 }
 </script>
