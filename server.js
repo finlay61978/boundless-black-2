@@ -6,7 +6,7 @@ const PORT = process.env.PORT || 8080, ROOT = path.join(__dirname, "public");
 const MAX_PLAYERS = 6, MAX_ROOMS = 500, KEEP_ROOM = 30 * 60e3, KEEP_SEAT = 5 * 60e3, MAX_MSG = 64 * 1024;
 const ORIGINS = (process.env.ALLOW_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
-const started = Date.now(), rooms = new Map(), perIp = new Map();
+const BUILD = String(process.env.RENDER_GIT_COMMIT || "").slice(0, 7), started = Date.now(), rooms = new Map(), perIp = new Map();
 const rnd = n => Array.from(crypto.randomBytes(n), b => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b % 31]).join("");
 const clean = n => String(n ?? "").replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 16) || "Player";
 const ICE = (() => { try { return JSON.parse(process.env.ICE_SERVERS || "null"); } catch { return null; } })();
@@ -15,7 +15,7 @@ const okTeam = t => Array.isArray(t) ? t.slice(0, 6).filter(m => m && typeof m =
 /* ---- website ---- */
 const server = http.createServer((q, r) => {
   let p; try { p = decodeURIComponent(q.url.split("?")[0]); } catch { r.writeHead(400).end(); return; }
-  if (p === "/health") { r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" }); r.end(JSON.stringify({ ok: true, app: "bb2", rooms: rooms.size })); return; }
+  if (p === "/health") { r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" }); r.end(JSON.stringify({ ok: true, app: "bb2", rooms: rooms.size, build: BUILD })); return; }
   if (q.method !== "GET" && q.method !== "HEAD") { r.writeHead(405).end(); return; }
   const f = path.join(ROOT, p === "/" ? "index.html" : p);
   if (!f.startsWith(ROOT + path.sep)) { r.writeHead(404).end(); return; }
@@ -181,3 +181,6 @@ setInterval(() => { for (const c of socks) c.budget = Math.min(60, c.budget + 20
 setInterval(() => { for (const c of socks) { if (!c.alive) { c.end(); continue; } c.alive = false; frame(c.s, 9, Buffer.alloc(0)); } }, 25000).unref();
 setInterval(() => { const now = Date.now(); for (const R of rooms.values()) { if (R.idle && now - R.idle > KEEP_ROOM) { rooms.delete(R.code); continue; } if (!R.idle) for (const [id, p] of R.people) if (!p.c && now - p.left > KEEP_SEAT) drop(R, id); } }, 30000).unref();
 server.listen(PORT, () => console.log("Boundless Black 2 server on port " + PORT));
+
+/* step aside at once when the host replaces this copy; players reconnect by themselves */
+for (const g of ["SIGTERM", "SIGINT"]) process.on(g, () => { for (const c of socks) c.s.destroy(); server.close(); server.closeAllConnections && server.closeAllConnections(); setTimeout(() => process.exit(0), 300); });
