@@ -4,11 +4,28 @@ on:
     branches: [native]
 permissions:
   contents: read
+concurrency: { group: native-tests, cancel-in-progress: true }
 jobs:
-  probe:
+  player:
+    strategy: { fail-fast: false, matrix: { mode: [software, gl] } }
     runs-on: windows-latest
-    defaults: { run: { shell: bash } }
+    timeout-minutes: 25
+    defaults: { run: { working-directory: desktop, shell: bash } }
     steps:
-      - run: for p in koffi playwright-core electron electron-builder; do echo "$p $(npm view $p version)"; done; npm view koffi optionalDependencies dist.unpackedSize
-      - run: powershell -NoProfile -Command "Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion,CurrentHorizontalResolution,CurrentVerticalResolution; Get-CimInstance Win32_Processor | Format-List Name,NumberOfLogicalProcessors; (Get-CimInstance Win32_OperatingSystem).Caption"
-      - run: ls /c/msys64/usr/bin/pacman.exe && /c/msys64/usr/bin/pacman.exe -Sy --noconfirm >/dev/null 2>&1; /c/msys64/usr/bin/pacman.exe -Si mingw-w64-x86_64-mesa | head -20
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: node fetch-melonds.js
+      # runners have no graphics card, so the OpenGL picture is tested with Mesa's software driver from MSYS2 (tests only, never shipped)
+      - if: matrix.mode == 'gl'
+        run: |
+          P=/c/msys64/usr/bin; $P/pacman.exe -Syy --noconfirm | tail -3; $P/pacman.exe -Ss '^mingw-w64-.*mesa$' | grep -v aarch
+          $P/pacman.exe -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa | tail -5
+          B=/c/msys64/ucrt64/bin; mkdir -p "$RUNNER_TEMP/mesa"; cp $B/opengl32.dll $B/libgallium_wgl.dll "$RUNNER_TEMP/mesa/"
+          for i in 1 2 3 4 5 6; do for f in "$RUNNER_TEMP"/mesa/*.dll; do for d in $($B/objdump.exe -p "$f" 2>/dev/null | tr -d '\r' | sed -n 's/.*DLL Name: //p'); do [ -f "$B/$d" ] && [ ! -f "$RUNNER_TEMP/mesa/$d" ] && cp "$B/$d" "$RUNNER_TEMP/mesa/"; done; done; done; ls -l "$RUNNER_TEMP/mesa"
+          echo "MESA=$(cygpath -m "$RUNNER_TEMP/mesa")" >> "$GITHUB_ENV"
+      - run: node test/player.js ${{ matrix.mode }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "player-${{ matrix.mode }}", path: desktop/test-out }

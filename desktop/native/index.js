@@ -16,7 +16,7 @@ function setup({ ours, resources }) {
     hasRom: a => p.hasRom(a), romBegin: (a, n) => p.romBegin(a, n), romChunk: (a, n, b) => p.romChunk(a, n, b), romEnd: a => p.romEnd(a),
     start: (a, turbo) => { const h = p.want ? p.want.h : 900; return p.start(a, { turbo, scale: Math.max(3, Math.min(8, Math.ceil(h / 384 * 1.5))) }); },
     stop: () => p.stop(), status: () => p.status(), getSave: a => p.getSave(a), saveTime: a => p.saveTime(a), putSave: (a, b) => p.putSave(a, b),
-    ram: () => p.ram(), pause: on => p.pause(on), turbo: on => p.turbo(on), swap: (a, f, t) => p.swap(a, f, t), place: r => p.show(r),
+    ram: () => p.ram(), pause: on => p.pause(on), turbo: on => p.turbo(on), button: (i, d) => p.button(i, d), swap: (a, f, t) => p.swap(a, f, t), place: r => p.show(r),
     focus: () => { if (ourFront()) p.focus(); },
     // screen capture needs a click in the page; the app stands in for it, only for this one function and only for the game's window
     share: () => { if (p.status()) win.webContents.executeJavaScript("window.BB2share&&window.BB2share()", true).catch(() => {}); },

@@ -1,7 +1,7 @@
 "use strict";
 // Runs melonDS for one game at a time: its files, its window and its memory. index.js checks everything the page sends before it gets here.
 const fs = require("fs"), fsp = fs.promises, path = require("path"), os = require("os"), crypto = require("crypto"), { spawn } = require("child_process"), { EventEmitter } = require("events");
-const { config, SEND } = require("./config"), { SIZE: SAV, toSav } = require("./save");
+const { config, SEND, PAD } = require("./config"), { SIZE: SAV, toSav } = require("./save");
 const EXE = "melonDS.exe", RAM = 4 << 20, KEEP = 3, ROM = 536870912, HEAD = 0x3FFE00;
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const oops = c => Object.assign(new Error(c), { code: c });
@@ -96,6 +96,8 @@ class Player extends EventEmitter {
       if (g.renderer === "opengl" && !g.turbo && !g.paused && m && Date.now() - g.since > 8000 && Date.now() - g.since < 40000) { g.slow = g.fps < 50 ? g.slow + 1 : 0; if (g.slow === 12) { this.set({ simple: "slow" }); this.emit("event", { t: "simple" }); } } }
   }
   async press(g, vk) { this.w.post(g.hwnd, 0x0100, vk, 1); await nap(130); this.w.post(g.hwnd, 0x0101, vk, 0xC0000001); await nap(20); }
+  /** One button of the on-screen controller, held or let go. */
+  button(i, down) { const g = this.need(), [vk, bits] = PAD[i]; this.w.post(g.hwnd, down ? 0x0100 : 0x0101, vk, down ? bits : bits + 0xC0000000); }
   need() { const g = this.game; if (!g || !g.live || g.dead) throw oops("stopped"); return g; }
   /** Pauses between two frames, the same way melonDS's own menu does. Resolves once its title says it has stopped. */
   pause(on) { return this.turn = (this.turn || Promise.resolve()).catch(() => {}).then(async () => {
@@ -122,7 +124,7 @@ class Player extends EventEmitter {
   ram() { const g = this.need(); if (!g.base) g.base = this.find(g); if (!g.base) throw oops("memory"); const b = this.w.read(g.h, g.base, RAM); if (!b) { g.base = 0; throw oops("memory"); } return b; }
   /** Replaces one team entry everywhere it's stored, only if every place still holds exactly the expected bytes. All or nothing, with the game frozen for that moment. */
   swap(at, from, to) {
-    const g = this.need(); if (!g.base) return false; if (!this.w.suspend(g.h)) return false;
+    const g = this.need(); if (!g.base) g.base = this.find(g); if (!g.base || !this.w.suspend(g.h)) return false;
     try {
       const has = (o, x) => { const b = this.w.read(g.h, g.base + o, x.length); return !!b && b.equals(x); };
       if (!at.every(o => has(o, from))) return false;

@@ -13,7 +13,7 @@ const N={ram:null,
  /* a fresh copy of the console's memory, taken after any pause has really happened */
  async pull(){try{await job;N.ram=new Uint8Array(await A.ram())}catch{N.ram=null}},
  write:(at,slot,from,to)=>A.swap(at.map(a=>a+8+220*slot),from,to).catch(()=>false),
- fast(on){wantFast=on;A.turbo(on).catch(()=>{})},focus(){A.focus().catch(()=>{})},
+ fast(on){wantFast=on;A.turbo(on).catch(()=>{})},press(i,down){A.button(i,!!down).catch(()=>{})},focus(){A.focus().catch(()=>{})},
  path:id=>DIR+id+".sav",
  async save(){line("Getting your save…");const s=await A.getSave(now()).catch(()=>null);return s&&s.bytes},
  why(e){const c=/(\w+)$/.exec(String(e&&e.message)),t={space:"There isn't enough free space on this computer. The game needs about 1 GB.",blocked:"Windows or your antivirus stopped the game player from starting. Allow melonDS in Boundless Black 2, then try again.",damaged:"Part of the app is missing or damaged. Install the app again."}[c&&c[1]]||"The game player didn't start. Try once more.";box=null;slowWay();return t},
