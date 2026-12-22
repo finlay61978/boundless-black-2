@@ -118,6 +118,8 @@ const emu=()=>window.EJS_emulator,gm=()=>emu()&&emu().gameManager,heap=()=>nat?n
 let now=null,lastFps=null;
 /* after about 30 seconds of silence browsers switch to a rough stand-in audio clock, and the game follows it at 65% speed. An inaudible tone prevents that, including when the game is muted. */
 const steady=()=>{try{const M=emu().Module,x=M.AL&&M.AL.currentCtx&&M.AL.currentCtx.audioCtx;if(!x)return setTimeout(steady,2000);const o=x.createOscillator(),g=x.createGain();g.gain.value=2e-5;o.frequency.value=30;o.connect(g).connect(x.destination);o.start()}catch{}};
+/* browsers hold a game's sound, and with it the whole game, until the page has been clicked once */
+const wake=()=>{let n=0;const t=setInterval(()=>{let c;try{c=emu().Module.AL.currentCtx.audioCtx}catch{}if(c&&c.state==="suspended"){if(!wake.on){wake.on=true;toast("Click anywhere to start your game.",true);clearTimeout(toast.t)}}else if(c||++n>20){clearInterval(t);if(wake.on){wake.on=false;toast("")}}},500)};
 const refit=()=>setTimeout(()=>dispatchEvent(new Event("resize")),60);
 const enterPlay=()=>{document.body.classList.add("playing");document.body.classList.toggle("solo",!net.on);scrollTo(0,0);refit();drive.pad(true)},leavePlay=dead=>{document.body.classList.remove("playing","keys");drive.pad(false);if(dead)playing=false};
 async function begin(g){if(playing||busy||!game)return;
@@ -126,7 +128,7 @@ async function begin(g){if(playing||busy||!game)return;
  playing=true;now=g;toast("");btns();sayReady();enterPlay();txt("idle","Getting your save");await pullSave(g);txt("idle",g.opts?"Making your version":"Starting");
  if(!g.opts)return play(game,g);if(nat&&await nat.has(g.id))return play(null,g);if(!shuffleThen(g.opts,b=>play(b,g)))leavePlay(true)}
 function play(blob,g){playing=true;now=remember(g);txt("idle","Starting. This can take a few seconds.");const box=el("div");box.id="game";$("screen").append(box);
- const begun=()=>{started=true;$("idle").hidden=true;for(const i of["full","fast","getsave"])$(i).disabled=false;net.video();if(!nat)steady();setInterval(()=>{flush();setTimeout(pushSave,1500)},20000);setInterval(watch,2500);if(!nat)setInterval(speed,5000);focusGame();refit()};
+ const begun=()=>{started=true;$("idle").hidden=true;for(const i of["full","fast","getsave"])$(i).disabled=false;net.video();if(!nat){steady();wake()}setInterval(()=>{flush();setTimeout(pushSave,1500)},20000);setInterval(watch,2500);if(!nat)setInterval(speed,5000);focusGame();refit()};
  if(nat)return nat.play(blob,g,box).then(begun,e=>{box.remove();fail(nat.why(e),"The game didn't start")});
  let E;Object.defineProperty(window,"EJS_emulator",{configurable:true,get:()=>E,set:v=>{E=v;try{v.on("saveDatabaseLoaded",fs=>placeSave(fs,g))}catch{}}});
  Object.assign(window,{EJS_player:"#game",EJS_core:g.core||"melonds",EJS_gameName:g.id,EJS_gameID:1,EJS_gameUrl:new File([blob],g.id+".nds"),EJS_pathtodata:EJS,EJS_startOnLoaded:true,EJS_threads:!!self.crossOriginIsolated&&!/nothreads/.test(location.search),EJS_color:"#c8371b",EJS_backgroundColor:"#0b1417",EJS_disableDatabases:true,EJS_Buttons:{cacheManager:false,exitEmulation:false,saveSavFiles:false,loadSavFiles:false},
