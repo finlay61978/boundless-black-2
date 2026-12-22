@@ -95,7 +95,8 @@ function got(c, m) {
     }
     if (R.people.size >= MAX_PLAYERS) { const w = [...R.people].filter(([, p]) => !p.c).sort((a, b) => a[1].left - b[1].left)[0]; if (!w) return send(c, { t: "no", x: "That room is full. Rooms hold 6 players." }); R.people.delete(w[0]); }
     let name = clean(m.name); const names = new Set([...R.people.values()].map(p => p.name)); for (let i = 2, b = name; names.has(name); i++) name = b.slice(0, 13) + " " + i;
-    const id = rnd(12); R.people.set(id, { name, key: rnd(24), team: null, c: null, left: 0, away: false, n: 0 }); seat(c, R, id); all(R, { t: "note", x: name + " joined" }); return;
+    const id = rnd(12); if (R.soul && R.game && R.game.soul && Object.keys(R.soul.names).length < MAX_PLAYERS) R.soul.names[name.toLowerCase()] = name;
+    R.people.set(id, { name, key: rnd(24), team: null, c: null, left: 0, away: false, n: 0 }); seat(c, R, id); all(R, { t: "note", x: name + " joined" }); return;
   }
   const R = c.room, me = R.people.get(c.id);
   if (m.t === "team") { me.team = okTeam(m.team); roll(R); soulTeam(R, me); }

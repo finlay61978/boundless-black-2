@@ -43,7 +43,7 @@ section{padding:clamp(32px,5vw,60px) 0}
 #party h2{font-size:26px;margin-right:auto}#party p{margin:6px 0}.pf{display:block;font-weight:600;margin:14px 0}.pf input{margin-top:6px;font-weight:400;max-width:280px;display:block}#code2{width:140px}
 #plist{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}#plist li{background:var(--soft);border-radius:8px;padding:10px 14px}#plist b{display:block;overflow-wrap:anywhere}#plist span{font-size:16px;color:var(--dim)}#plist .ok{color:var(--ink)}
 .modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px;margin:12px 0}.modes button{display:block;text-align:left;padding:12px 16px;font-size:18px}.modes small{display:block;font-weight:400;font-size:15px;line-height:1.35;margin-top:3px}
-#party.room~#drop{max-width:820px}
+#party.room~#drop{max-width:820px}#startme{font-size:22px;padding:16px 34px;margin-top:10px}
 </style>
 <header class="hero"><div class="in">
 <h1 id="hello">Boundless Black&nbsp;2, ready to play</h1>
@@ -51,17 +51,17 @@ section{padding:clamp(32px,5vw,60px) 0}
 <div id="phone" hidden><p><b>This works best on a computer.</b> Most phones run out of memory while loading the game.</p><button type="button" id="phonelink">Copy the link for my computer</button></div>
 <div id="party">
 <div id="pout"><h2 id="ptitle">Play with friends</h2>
-<label class="pf">Your name<input type="text" id="me2" maxlength="16" autocomplete="nickname"></label>
+<p id="pstep">Your file stays on your computer. We patch it for you, and you only do this once.</p><div id="pjoin" hidden><label class="pf">Your name<input type="text" id="me2" maxlength="16" autocomplete="nickname"></label>
 <div class="row"><button class="go" type="button" id="hostb">Host a game</button><button class="go" type="button" id="joinb" hidden>Join the game</button><span id="orcode" class="row"><span>or join one</span><input type="text" id="code2" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off" spellcheck="false"><button type="button" id="joinc">Join</button></span></div>
-<p id="bannernote" role="status" class="dim"></p><p style="margin-top:10px"><a href="#shuffle" id="solo">Play on my own instead</a></p></div>
+<p id="bannernote" role="status" class="dim"></p><p style="margin-top:10px"><a href="#shuffle" id="solo">Play on my own instead</a></p></div></div>
 <div id="pin" hidden>
 <div class="row"><h2 id="pname">Your game</h2><button type="button" id="invite2">Copy invite link</button><button type="button" id="leave2">Leave</button></div>
 <ul id="plist"></ul>
 <div id="pneed" hidden><p><b>One thing before you can play: your Black 2 file.</b> You only do this once.</p></div>
-<div id="plead" hidden><h3>Choose a game</h3><div class="modes" id="modes"></div>
-<label class="ck"><input type="checkbox" id="same" checked><span>Everyone gets the same shuffle</span></label>
+<div id="plead" hidden><h3>Choose the changes</h3><div class="modes" id="modes"></div>
+<label class="ck"><input type="checkbox" id="soulck"><span><b>Soul link</b><small>Your catches are linked. If one faints, so do its partners.</small></span></label><label class="ck"><input type="checkbox" id="same"><span>Give everyone the same shuffle<small>Off means everyone gets their own random version.</small></span></label>
 <div class="row"><button class="go" type="button" id="startall">Start for everyone</button><span id="startnote" class="dim" role="status"></span></div></div>
-<p id="pwait" role="status" hidden></p>
+<p id="pwait" role="status" hidden></p><button class="go" type="button" id="startme" hidden>Start playing</button>
 <button class="go" type="button" id="pback" hidden>Go to the game</button></div>
 </div>
 <label class="drop" id="drop"><b>Choose your Black 2 file</b><span class="dim" id="dropnote">Drop a .nds or .zip here. An already patched Boundless Black 2 file works too.</span><input type="file" id="rom" accept=".nds,.zip"></label>
