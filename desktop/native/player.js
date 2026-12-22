@@ -66,7 +66,8 @@ class Player extends EventEmitter {
   }
   async launch(exe, id, o) {
     await fsp.writeFile(path.join(this.bin, "portable", "melonDS.toml"), config({ saves: this.saves, gl: o.gl, scale: o.scale || 4, turbo: o.turbo === undefined ? 4 : o.turbo, limit: o.limit, jit: o.jit }));
-    const c = spawn(exe, ["-f", this.rom(id)], { cwd: this.bin, stdio: "ignore", windowsHide: false, env: { ...process.env, ...o.env } });
+    // a relative path, because melonDS on Windows misreads accented letters (say, in the user name) on its command line
+    const c = spawn(exe, ["-f", "../roms/" + id + ".nds"], { cwd: this.bin, stdio: "ignore", windowsHide: false, env: { ...process.env, ...o.env } });
     const g = this.game = { id, c, h: 0, hwnd: 0, base: 0, fps: 0, paused: false, turbo: false, dead: false, since: Date.now(), slow: 0, gl: o.gl };
     c.once("error", () => { g.dead = true; }); c.once("exit", code => { g.dead = true; g.code = code; this.gone(g); });
     if (!c.pid) { await nap(50); throw oops("blocked"); }

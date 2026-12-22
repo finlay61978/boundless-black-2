@@ -16,7 +16,7 @@ if (mode === "crash") return crash();
   const theirs = path.join(process.env.LOCALAPPDATA, "melonDS"), had = fs.existsSync(theirs);
   let t = Date.now(); await p.install(); await putRom(p, ID); ok("512 MB game written through the checked file calls", (Date.now() - t) + " ms, folder " + path.basename(root));
   assert(await p.hasRom(ID)); assert(!await p.hasRom("bb2-other"));
-  if (mode === "gl" && MESA) { for (const f of fs.readdirSync(MESA)) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(MESA, f), path.join(p.bin, f)); env.GALLIUM_DRIVER = "llvmpipe"; }
+  if (mode === "gl" && MESA) { for (const f of fs.readdirSync(MESA)) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(MESA, f), path.join(p.bin, f)); env.GALLIUM_DRIVER = "llvmpipe"; env.PATH = process.env.MESA_PATH + ";" + process.env.PATH; }
   p.onMessage = async g => { await nap(500); console.log("NOTE window text:", g.dead ? "exit code " + g.code : win32.windows(g.c.pid).map(x => win32.title(x) + " owner " + win32.owner(x) + JSON.stringify(win32.rect(x)))); I.shot("message-" + mode + "-" + g.gl); };
   const events = []; p.on("event", e => events.push(e)); p.want = { h: 768 };
   t = Date.now(); let s = await p.start(ID, { gl: mode === "gl" ? undefined : false, env, scale: 4 }); ok("melonDS started", (Date.now() - t) + " ms, picture: " + s.renderer + (mode === "gl" ? " (asked for opengl)" : ""));

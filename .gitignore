@@ -9,3 +9,4 @@ dist
 desktop/vendor/*
 !desktop/vendor/LICENSE.txt
 !desktop/vendor/SOURCE.txt
+desktop/test-out
