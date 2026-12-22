@@ -4,9 +4,10 @@ if(window.BB2Native&&sessionStorage.getItem("bb2browser")!=="1")window.BB2Fast=(
 const A=window.BB2Native,ROM=536870912,STEP=8<<20,DIR="/data/saves/";
 let job=Promise.resolve(),box=null,pic=null,cap=null,film=null,last="",simple=false,wantFast=false;
 const N={ram:null,
- has:id=>A.hasRom(id).catch(()=>false),
+ /* copies made before the crash fix are built again; the save is kept */
+ has:async id=>!!LS.get("bb2rom2:"+id)&&A.hasRom(id).catch(()=>false),
  /* the shuffled game goes to a file on this computer in pieces; the last few games are kept so Continue is quick */
- async put(id,blob){if(!blob||blob.size!==ROM)throw new Error("size");await A.romBegin(id,ROM);for(let o=0;o<ROM;o+=STEP){await A.romChunk(id,o,new Uint8Array(await blob.slice(o,o+STEP).arrayBuffer()));txt("idle","Getting the game ready "+Math.round((o+STEP)/ROM*100)+"%")}await A.romEnd(id)},
+ async put(id,blob){if(!blob||blob.size!==ROM)throw new Error("size");await A.romBegin(id,ROM);for(let o=0;o<ROM;o+=STEP){await A.romChunk(id,o,new Uint8Array(await blob.slice(o,o+STEP).arrayBuffer()));txt("idle","Getting the game ready "+Math.round((o+STEP)/ROM*100)+"%")}await A.romEnd(id);LS.set("bb2rom2:"+id,"1")},
  async play(blob,g,b){box=b;pic=el("canvas");pic.width=256;pic.height=384;pic.style.cssText="width:100%;height:100%;object-fit:contain;display:block";box.append(pic);paint();
   if(blob)await N.put(g.id,blob);await saves(g);txt("idle","Starting the game");fit();await A.start(g.id,4);setInterval(fit,200);setInterval(share,1000)},
  run(on){job=job.catch(()=>{}).then(()=>A.pause(!on));job.catch(()=>{});return job},
