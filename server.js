@@ -21,7 +21,7 @@ const server = http.createServer((q, r) => {
   if (!f.startsWith(ROOT + path.sep)) { r.writeHead(404).end(); return; }
   fs.readFile(f, (e, d) => {
     if (e) { r.writeHead(404, { "content-type": "text/plain" }).end("Not found"); return; }
-    r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "content-length": d.length, "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+    r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "content-length": d.length, "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "credentialless", "cross-origin-resource-policy": "same-origin" });
     r.end(q.method === "HEAD" ? undefined : d);
   });
 });
