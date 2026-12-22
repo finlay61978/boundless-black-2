@@ -1,0 +1,21 @@
+name: Windows app
+on:
+  workflow_dispatch:
+  push:
+    tags: ["app-v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --save-dev electron@latest electron-builder@latest
+      - run: npm run dist
+      - run: gh release view app >/dev/null 2>&1 || gh release create app --title "Windows app" --notes "Download Boundless-Black-2-Setup.exe and open it."
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: gh release upload app dist/Boundless-Black-2-Setup.exe --clobber
+        env: { GH_TOKEN: "${{ github.token }}" }

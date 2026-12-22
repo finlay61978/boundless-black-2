@@ -1,0 +1,193 @@
+<script>
+{
+/* If the page is hosted somewhere other than its own server, put the server address here, for example "wss://example.com". */
+const SERVER="";
+/* The Windows app's download address. The button stays hidden while this is empty. */
+const EXE="";
+const VER=2; /* raise this whenever the shuffle rules change, so old saves are never loaded into a different game */
+const $=i=>document.getElementById(i),PATCH="https://magickappy.github.io/boundless-black-2/download/boundless-black-2-v1.1.0.xdelta",EJS="https://cdn.emulatorjs.org/4.2.3/data/";
+const IDS=["seed","wild","start","train","lvl","abil","moves","stats","sim","noleg","fair","diff"],PICK=["wild","start","train","lvl","abil","moves","stats"];
+const PRE={light:{wild:"area",start:"three",train:"0",lvl:"0",abil:"0",moves:"0",stats:"0",sim:true,noleg:true,fair:true},classic:{wild:"area",start:"three",train:"rand",lvl:"0",abil:"0",moves:"0",stats:"0",sim:true,noleg:true,fair:true},chaos:{wild:"each",start:"any",train:"rand",lvl:"0",abil:"each",moves:"rand",stats:"fam",sim:false,noleg:false,fair:true}};
+const LS={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}},del:k=>{try{localStorage.removeItem(k)}catch{}},json:(k,d)=>{try{return JSON.parse(LS.get(k))||d}catch{return d}}};
+const rnd=(n,c="ABCDEFGHJKMNPQRSTUVWXYZ23456789")=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>c[x%c.length]).join("");
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e},btn=(x,f,c)=>{const b=el("button",x,c);b.type="button";b.onclick=f;return b};
+const txt=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t};
+const save=(b,n)=>{const a=el("a");a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e5)};
+const copy=async(t,b)=>{const o=b.dataset.o||(b.dataset.o=b.textContent);try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch{b.textContent="Couldn't copy"}setTimeout(()=>b.textContent=o,1800)};
+const b64=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)},un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let base=null,game=null,spoiler="",busy=false,then=null,names=[],playing=false,started=false,invite="";
+
+/* ---- status panel ---- */
+const say=(t,s,p)=>{txt("stitle",t);if(s!==undefined)txt("stext",s);$("barw").hidden=p===undefined;if(p!==undefined){const n=Math.round(p*100);$("bar").style.width=n+"%";$("barw").setAttribute("aria-valuenow",n)}if(playing&&!started){txt("idle",t+(p!==undefined?" "+Math.round(p*100)+"%":""))}};
+const btns=()=>{for(const i of["playit","plain"])$(i).disabled=!game||busy||playing;$("run").disabled=!game||busy;$("nogame").hidden=!!game;drawGames()};
+const fail=(t,title)=>{busy=false;then=null;if(playing&&!started)leavePlay(true);$("err").textContent=t;$("err").hidden=false;$("barw").hidden=true;txt("stitle",title||(game?"Something went wrong":"That didn't work"));btns();$("err").scrollIntoView({block:"center"})};
+const w=new Worker(URL.createObjectURL(new Blob([$("core-src").textContent],{type:"text/javascript"})));
+w.onerror=()=>fail("Something went wrong in the browser. Reload the page, or try Chrome or Edge on a computer.");
+
+/* ---- the patched game, kept in this browser ---- */
+const store={
+ async put(b){try{const q=navigator.storage.estimate&&await navigator.storage.estimate();if(q&&q.quota-q.usage<b.size*1.02)return"space";const d=await navigator.storage.getDirectory(),f=await d.getFileHandle("bb2.nds",{create:true}),s=await f.createWritable();await b.stream().pipeTo(s);if((await f.getFile()).size!==b.size)throw 0;LS.set("bb2ok","1");return""}catch(e){await this.del();return e&&e.name==="QuotaExceededError"?"space":"blocked"}},
+ async get(){try{if(!LS.get("bb2ok"))return null;const f=await(await(await navigator.storage.getDirectory()).getFileHandle("bb2.nds")).getFile();return f.size===536870912?f:null}catch{return null}},
+ async del(){LS.del("bb2ok");try{await(await navigator.storage.getDirectory()).removeEntry("bb2.nds");return true}catch{return false}}};
+async function ready(b,s,keep){busy=false;game=b;say("Your game is ready",s);$("saverow").hidden=false;$("patchrow").hidden=true;$("drop").classList.add("small");txt("dropnote","Use a different file");btns();w.postMessage({cmd:"names",file:b});
+ if(keep){txt("stext",s+" Saving it in this browser for next time…");const e=await store.put(b);if(game!==b)return;txt("stext",e?s+(e==="space"?" There isn't enough free space to keep it in this browser, so save the patched game to your computer and add that next time.":" This browser won't keep it (private windows don't), so save the patched game to your computer and add that next time."):s+" It's kept in this browser, so you won't need to add it again.")}}
+const patch=p=>{busy=true;$("err").hidden=true;$("patchrow").hidden=true;say("Patching your game","This takes a minute or so. Keep this tab open.",0);w.postMessage({cmd:"patch",file:base,patch:p})};
+async function getPatch(){say("Downloading the patch","76 MB, straight from the creator's site.",0);try{const r=await fetch(PATCH);if(!r.ok)throw 0;const n=+r.headers.get("content-length")||76218083,rd=r.body.getReader(),c=[];let g=0;for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);g+=value.length;say("Downloading the patch",undefined,Math.min(1,g/n))}patch(new Blob(c))}catch{busy=false;say("Add the patch file","Your game is the right one, but the patch couldn't be downloaded automatically.");$("patchrow").hidden=false}}
+w.onmessage=({data:m})=>{if(m.err)return fail(m.err);if(m.p!==undefined)return say(m.t,undefined,m.p);
+ if(m.done==="names"){names=m.names;draw();return}
+ if(m.done==="check"){if(m.kind==="bb2")ready(m.blob,"It's already patched, so go straight to playing.",true);else{base=m.blob;getPatch()}}
+ if(m.done==="patch")ready(m.blob,"It's patched to version 1.1.0 and passed the creator's own check.",true);
+ if(m.done==="shuffle"){busy=false;say("Your shuffle is ready","Start a new game on it, or carry on from your save.");spoiler=m.log;const l=[];if(m.starters)["Snivy","Tepig","Oshawott"].forEach((x,i)=>l.push(x+" is now "+m.starters[i]));if(m.wild)l.push(m.wild.toLocaleString()+" wild slots changed");if(m.trainers)l.push(m.trainers.toLocaleString()+" trainer Pokémon changed");$("reslist").replaceChildren(...l.map(t=>el("li",t)));$("res").hidden=false;if(m.starters)line("Your starters: "+m.starters.map((x,i)=>["Snivy","Tepig","Oshawott"][i]+" is "+x).join(", ")+".");btns();const f=then;then=null;f&&f(m.blob)}};
+const take=f=>{if(!f||busy)return;if(playing)return fail("Reload the page to use a different game.");busy=true;game=base=null;btns();$("saverow").hidden=$("patchrow").hidden=$("err").hidden=true;txt("dropnote",f.name);say("Checking your game","Your game stays on this device.",0);$("work").scrollIntoView({block:"center"});w.postMessage({cmd:"check",file:f,name:f.name})};
+$("rom").onchange=e=>{take(e.target.files[0]);e.target.value=""};$("xd").onchange=e=>e.target.files[0]&&patch(e.target.files[0]);
+addEventListener("dragover",e=>{e.preventDefault();$("drop").classList.add("over")});addEventListener("dragleave",()=>$("drop").classList.remove("over"));addEventListener("drop",e=>{e.preventDefault();$("drop").classList.remove("over");const f=e.dataTransfer.files[0];if(f)/\.bb2save$/i.test(f.name)?restore(f):take(f)});
+$("save").onclick=()=>save(game,"Boundless Black 2 v1.1.0.nds");$("spoil").onclick=()=>save(new Blob([spoiler],{type:"text/plain"}),"Boundless Black 2 spoilers.txt");
+const twice=(b,ask,f)=>{const o=b.textContent;let t=0;b.onclick=()=>{if(t){clearTimeout(t);t=0;b.textContent=o;f()}else{b.textContent=ask;t=setTimeout(()=>{t=0;b.textContent=o},4000)}}};
+twice($("forget"),"Remove it? Your saves are kept",async()=>{await store.del();location.reload()});
+
+/* ---- shuffle settings and the list of games being played ---- */
+const player=()=>{let p=LS.get("bb2player");if(!p){p=rnd(10);LS.set("bb2player",p)}return p};
+const get=()=>Object.fromEntries(IDS.map(i=>[i,$(i).type==="checkbox"?$(i).checked:$(i).value.trim()]));
+const set=o=>{IDS.forEach(i=>{if(o[i]===undefined)return;const e=$(i);if(e.type==="checkbox")e.checked=o[i]===true||o[i]==="1";else if(e.tagName!=="SELECT"||[...e.options].some(x=>x.value===String(o[i])))e.value=o[i]});mark()};
+const mark=()=>{const o=get();document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",Object.entries(PRE[b.dataset.p]).every(([k,v])=>o[k]===v)))};
+IDS.forEach(i=>$(i).addEventListener("input",mark));document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>set(PRE[b.dataset.p]));
+/* the exact options the engine uses; settings that change nothing are left out so they can't split saves */
+const real=()=>{const o=get();if(o.diff)o.seed+=":"+player();delete o.diff;if(o.wild==="0"&&o.start==="0"&&o.train==="0"){o.sim=o.noleg=o.fair=true}return o};
+const hash=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){a=Math.imul(a,33)^s.charCodeAt(i);b=Math.imul(b,31)^s.charCodeAt(i)}return(a>>>0).toString(36)+(b>>>0).toString(36)};
+const gamesList=()=>LS.json("bb2games",[]).filter(g=>g&&g.id);
+const remember=g=>{const l=gamesList().filter(x=>x.id!==g.id);l.unshift({...g,at:Date.now()});LS.set("bb2games",JSON.stringify(l.slice(0,30)))};
+const shuffleThen=(o,f)=>{if(busy||!game)return false;if(o&&PICK.every(k=>o[k]==="0")){txt("hint","Pick at least one thing to shuffle.");return false}busy=true;then=f;$("err").hidden=true;txt("hint","");btns();w.postMessage({cmd:"shuffle",file:game,opts:o});return true};
+const seedy=()=>{if(!$("seed").value.trim())$("seed").value=rnd(8)};
+const newGame=()=>{seedy();const o=real();return{id:"bb2v"+VER+"-"+hash(JSON.stringify(o)),label:"Shuffle "+$("seed").value.trim().slice(0,24),opts:o,ver:VER,core:$("core").value}};
+$("run").onclick=()=>{seedy();LS.set("bb2opts",JSON.stringify(get()));shuffleThen(real(),b=>save(b,"Boundless Black 2 "+$("seed").value.replace(/[^\w-]/g,"")+".nds"))};
+$("playit").onclick=()=>{const g=newGame();if(PICK.every(k=>g.opts[k]==="0"))return txt("hint","Pick at least one thing to shuffle.");LS.set("bb2opts",JSON.stringify(get()));begin(g)};
+$("plain").onclick=()=>begin({id:"bb2-plain",label:"No shuffle",opts:null,ver:0,core:$("core").value});
+$("dice").onclick=()=>{$("seed").value=rnd(8)};
+const link=x=>{const o=get(),q=new URLSearchParams(IDS.map(i=>[i,o[i]===true?"1":o[i]===false?"0":o[i]]));if(x)q.set("room",x);return location.href.split("#")[0]+"#"+q};
+$("share").onclick=e=>{seedy();copy(link(),e.currentTarget)};
+function drawGames(){const l=gamesList().slice(0,5);$("mine").hidden=!l.length||playing;$("minelist").replaceChildren(...l.map(g=>{const old=g.opts&&g.ver!==VER,b=btn("Continue",()=>begin(g));b.disabled=!game||busy||old;b.setAttribute("aria-label","Continue "+g.label);const li=el("li"),t=el("span",g.label);t.append(el("small",old?"Made with an older version of this site":"Last played "+new Date(g.at).toLocaleDateString(undefined,{day:"numeric",month:"short"})));li.append(t,b);return li}))}
+
+/* ---- playing ---- */
+const emu=()=>window.EJS_emulator,gm=()=>emu()&&emu().gameManager,heap=()=>emu()&&emu().Module&&emu().Module.HEAPU8,run=on=>{try{gm().toggleMainLoop(on?1:0)}catch{}};
+let now=null,lastFps=null;
+/* after about 30 seconds of silence browsers switch to a rough stand-in audio clock, and the game follows it at 65% speed. An inaudible tone prevents that, including when the game is muted. */
+const steady=()=>{try{const M=emu().Module,x=M.AL&&M.AL.currentCtx&&M.AL.currentCtx.audioCtx;if(!x)return setTimeout(steady,2000);const o=x.createOscillator(),g=x.createGain();g.gain.value=2e-5;o.frequency.value=30;o.connect(g).connect(x.destination);o.start()}catch{}};
+const refit=()=>setTimeout(()=>dispatchEvent(new Event("resize")),60);
+const enterPlay=()=>{document.body.classList.add("playing");$("resume").hidden=true;scrollTo(0,0);refit()},leavePlay=dead=>{document.body.classList.remove("playing","keys");$("resume").hidden=!!dead||!playing;if(dead)playing=false;refit();$("play").scrollIntoView()};
+async function begin(g){if(playing||busy||!game)return;
+ if(navigator.locks){const got=await new Promise(y=>navigator.locks.request("bb2-"+g.id,{ifAvailable:true},l=>{y(!!l);return l?new Promise(()=>{}):null}).catch(()=>y(true)));if(!got)return fail("This game is already open in another tab. Close that one first, so your save isn't overwritten.","Already open")}
+ try{if(navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch{}
+ playing=true;now=g;btns();enterPlay();txt("idle",g.opts?"Shuffling":"Starting");
+ if(!g.opts)return play(game,g);if(!shuffleThen(g.opts,b=>play(b,g)))leavePlay(true)}
+function play(blob,g){playing=true;now=g;remember(g);txt("idle","Starting. This can take a few seconds.");const box=el("div");box.id="game";$("screen").append(box);
+ let E;Object.defineProperty(window,"EJS_emulator",{configurable:true,get:()=>E,set:v=>{E=v;try{v.on("saveDatabaseLoaded",fs=>placeSave(fs,g))}catch{}}});
+ Object.assign(window,{EJS_player:"#game",EJS_core:g.core||"melonds",EJS_gameName:g.id,EJS_gameID:1,EJS_gameUrl:new File([blob],g.id+".nds"),EJS_pathtodata:EJS,EJS_startOnLoaded:true,EJS_threads:false,EJS_color:"#c8371b",EJS_backgroundColor:"#0b1417",EJS_disableDatabases:true,EJS_Buttons:{cacheManager:false,exitEmulation:false,saveSavFiles:false,loadSavFiles:false},
+  EJS_defaultOptions:{melonds_touch_mode:"Touch",desmume_pointer_type:"touch",lockMouse:"disabled","save-save-interval":"0"},
+  EJS_onGameStart:()=>{started=true;$("idle").hidden=true;for(const i of["full","fast","getsave"])$(i).disabled=false;net.video();steady();setInterval(flush,20000);setInterval(watch,2500);setInterval(speed,5000);focusGame();refit()}});
+ const s=el("script");s.src=EJS+"loader.js";s.onerror=()=>{box.remove();s.remove();fail("The game player couldn't be downloaded. Check your connection and try again.")};document.body.append(s)}
+const focusGame=()=>{const c=document.querySelector("#game canvas")||$("game");if(c){c.tabIndex=-1;c.focus({preventScroll:true});emu()&&emu().elements&&emu().elements.parent&&emu().elements.parent.focus({preventScroll:true})}};
+/* keep arrows and space for the game instead of scrolling the page */
+document.addEventListener("keydown",e=>{if(started&&document.body.classList.contains("playing")&&document.activeElement===document.body&&/^(Arrow|Space| )/.test(e.key===" "?"Space":e.key)){e.preventDefault();focusGame()}});
+let fA=0,fT=0,slow=0;function speed(){const f=gm().getFrameNum(),t=performance.now();if(fT&&!document.hidden&&!fast&&!trading){const p=Math.round((f-fA)/(t-fT)*1000/59.83*100);lastFps=p;slow=p<85?slow+1:0;txt("rate",p>=95?"Full speed":"Speed "+p+"%");if(slow===4)line("The game is running slowly. Close other tabs, or start this game again with the other player under Fine-tune.")}fA=f;fT=t}
+let fast=false;$("fast").onclick=()=>{fast=!fast;gm().toggleFastForward(fast?1:0);$("fast").setAttribute("aria-pressed",fast);fT=0;focusGame()};
+$("full").onclick=()=>{const c=$("screen");(c.requestFullscreen||c.webkitRequestFullscreen).call(c)};
+$("keysb").onclick=()=>$("keysb").setAttribute("aria-expanded",document.body.classList.toggle("keys"));$("exit").onclick=()=>leavePlay(false);$("resume").onclick=enterPlay;
+
+/* ---- saves ---- */
+let syncing=false,savedAt=0;
+const flush=()=>{if(!started)return;try{gm().saveSaveFiles();if(!syncing&&gm().FS&&gm().FS.syncfs){syncing=true;gm().FS.syncfs(false,e=>{syncing=false;if(!e&&gm().getSaveFile(false)){savedAt=Date.now();txt("saved","Save kept in this browser at "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))}})}}catch{syncing=false}};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flush();net.on&&net.tell({t:"away",v:document.hidden});fT=0});addEventListener("pagehide",flush);
+/* the emulator shuts itself down on this event even if the player chooses to stay, so it must not see it */
+addEventListener("beforeunload",e=>{if(!started)return;flush();e.preventDefault();e.returnValue="";e.stopImmediatePropagation()},true);
+$("getsave").onclick=()=>{flush();const d=gm().getSaveFile();if(!d||!d.length)return line("There's nothing to back up yet. Save inside the game first.");const f={app:"bb2save",v:1,game:now,path:gm().getSaveFilePath(),date:new Date().toISOString(),save:b64(d)};save(new Blob([JSON.stringify(f)],{type:"application/json"}),"BB2 "+now.label.replace(/[^\w -]/g,"")+" "+f.date.slice(0,10)+".bb2save");line("Backup downloaded. On another computer, add your game and then this file.")};
+function placeSave(fs,g){const k="bb2pend:"+g.id,p=LS.json(k,null);if(!p)return;try{const a=p.path.split("/");for(let i=2;i<a.length;i++)try{fs.mkdir(a.slice(0,i).join("/"))}catch{}if(fs.analyzePath(p.path).exists)fs.writeFile(p.path+".old",fs.readFile(p.path));fs.writeFile(p.path,un64(p.save));LS.del(k);line("Your backup was loaded.")}catch{line("Your backup couldn't be loaded. Add the file again.")}}
+async function restore(f){const bad=t=>fail(t,"Backup not loaded");if(started)return bad("Reload the page first, then add your backup before you press Continue.");try{if(f.size>3e6)throw 0;const j=JSON.parse(await f.text()),g=j.game;if(j.app!=="bb2save"||!g||!/^bb2[\w-]{1,40}$/.test(g.id)||!/^\/data\/saves\/[\w ./-]{1,90}$/.test(j.path)||j.path.includes("..")||!j.path.includes(g.id)||un64(j.save).length<1000)throw 0;const o=g.opts&&Object.fromEntries([...PICK,"seed"].map(k=>[k,String(g.opts[k]).slice(0,60)]).concat(["sim","noleg","fair"].map(k=>[k,!!g.opts[k]])));if(o&&"bb2v"+g.ver+"-"+hash(JSON.stringify(order(o)))!==g.id)throw 0;
+  const core=g.core==="desmume2015"?"desmume2015":"melonds";if(!LS.set("bb2pend:"+g.id,JSON.stringify({path:j.path,save:j.save})))return bad("This browser won't store the backup. Private windows can't.");remember({id:g.id,label:String(g.label).slice(0,40),opts:o&&order(o),ver:g.ver|0,core});$("err").hidden=true;drawGames();$("mine").scrollIntoView({block:"center"});txt("minenote","Backup from "+String(j.date).slice(0,10)+" is ready. Press Continue to play it. It replaces this browser's save for that game.")}catch{bad("That isn't a backup made by this site, or it's damaged.")}}
+const order=o=>Object.fromEntries(IDS.filter(k=>k!=="diff").map(k=>[k,o[k]]));
+$("restore").onchange=e=>{e.target.files[0]&&restore(e.target.files[0]);e.target.value=""};
+
+/* ---- the player's team, read from the running game ---- */
+let spots=[],home=0,team=null,looking=null,nextLook=0,misses=0;
+const look=()=>looking||(looking=(async()=>{if(!heap())return;try{spots=await RAM.find(heap,()=>new Promise(r=>setTimeout(r,4)))}catch{spots=[]}misses=spots.length?0:misses+1;nextLook=Date.now()+(spots.length?45000:Math.min(60000,12000*misses))})().finally(()=>looking=null));
+function current(){const H=heap();if(!H)return null;const g={};for(const o of spots)if(RAM.team(H,o)){const k=RAM.key(H,o);(g[k]=g[k]||[]).push(o)}const k=Object.keys(g);if(!k.length)return null;const sure=k.length===1;let best=k.find(x=>g[x].includes(home));if(!best)best=k.sort((a,b)=>g[b].length-g[a].length)[0];if(sure)home=g[best][0];return{at:g[best],sure,team:RAM.team(H,g[best][0])}}
+const brief=t=>t.map(({sp,lv,hp,mx,nick,pid,ck,egg})=>({sp,lv,hp,mx,nick,pid,ck,egg}));
+async function watch(){if(!trading&&Date.now()>nextLook)await look();const c=current(),t=c?brief(c.team):null;if(t&&JSON.stringify(t)!==JSON.stringify(team)){team=t;net.tell({t:"team",team})}}
+
+/* ---- rooms, through our own server; only the live pictures go straight between players ---- */
+const wsURL=()=>SERVER?SERVER.replace(/\/$/,"")+"/ws":/^https?:$/.test(location.protocol)?location.origin.replace(/^http/,"ws")+"/ws":"";
+const net={on:false,ws:null,me:"",code:"",key:"",people:new Map(),pcs:new Map(),stream:null,ice:null,tries:0,want:null,
+ seat(){try{return JSON.parse(sessionStorage.getItem("bb2seat"))}catch{return null}},
+ connect(first){const u=wsURL();if(!u)return this.lobby("Rooms only work on the online version of this page.");this.want=first;clearTimeout(this.timer);let s;try{s=new WebSocket(u)}catch{return this.lobby("Rooms aren't available here.")}this.ws=s;
+  s.onopen=()=>{this.tries=0;s.send(JSON.stringify(this.want))};s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}this.last=Date.now();try{this.got(m)}catch(x){console.error(x)}};
+  s.onclose=()=>{if(this.ws!==s)return;this.ws=null;if(!this.on)return this.lobby("The room server isn't answering. It may be waking up, so try again in a minute.");txt("link","Reconnecting…");this.timer=setTimeout(()=>this.connect({t:"join",room:this.code,id:this.me,key:this.key,name:myName()}),Math.min(10000,500*2**this.tries++)*(0.7+Math.random()*.6))}},
+ tell(m){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(m))},
+ lobby(why){$("make").disabled=$("join").disabled=false;$("lobby").hidden=false;$("inroom").hidden=true;txt("roomnote",why);if(document.body.classList.contains("playing"))return;if(!$("banner").hidden)txt("bannernote",why)},
+ leave(why){const s=this.ws;this.tell({t:"leave"});this.on=false;this.ws=null;s&&s.close();clearTimeout(this.timer);this.pcs.forEach(p=>p.pc.close());this.pcs.clear();this.people.clear();try{sessionStorage.removeItem("bb2seat")}catch{}endDeal();draw();this.lobby(why||"You left the room.")},
+ got(m){
+  if(m.t==="no"){if(this.on&&!m.gone)return line(m.x);return this.leave(m.x)}if(m.t==="bye")return this.leave(m.x);
+  if(m.t==="in"){const again=this.on&&this.me===m.id;Object.assign(this,{on:true,me:m.id,code:m.room,key:m.key,ice:m.ice});try{sessionStorage.setItem("bb2seat",JSON.stringify({room:m.room,id:m.id,key:m.key}))}catch{}$("make").disabled=$("join").disabled=false;$("lobby").hidden=true;$("inroom").hidden=false;$("banner").hidden=true;txt("code",m.room);txt("link","");if(!again)$("log").replaceChildren();if(team)this.tell({t:"team",team});if(deal)sayDeal({k:"status",id:deal.id});return}
+  if(m.t==="roll"){const r=Object.entries(m.r).slice(0,6),keep=new Set;for(const[k,p]of r){keep.add(k);const o=this.people.get(k)||{};if(o.n!==undefined&&o.n!==p.n)this.hang(k);this.people.set(k,{...o,name:String(p.name).slice(0,20),team:okTeam(p.team),here:!!p.here,away:!!p.away,n:p.n})}for(const k of this.people.keys())if(!keep.has(k)){this.people.delete(k);this.hang(k)}this.meet();return draw()}
+  if(m.t==="chat")return line(String(m.x).slice(0,300),m.from===this.me?"You":String(m.who).slice(0,20));if(m.t==="note")return line(String(m.x).slice(0,120));if(m.t==="sig")return this.sig(String(m.from),m.d);if(m.t==="deal")return onDeal(m)},
+ media(){if(!this.stream){const c=el("canvas");c.width=128;c.height=192;const x=c.getContext("2d"),d=()=>{x.fillStyle="#173540";x.fillRect(0,0,128,192)};d();this.idle=setInterval(d,1000);this.stream=c.captureStream(2)}return this.stream},
+ video(){const c=document.querySelector("#game canvas");if(!c||!c.captureStream)return;clearInterval(this.idle);this.stream=c.captureStream(15);const t=this.stream.getVideoTracks()[0];this.pcs.forEach(p=>{const s=p.pc.getSenders()[0];s&&s.replaceTrack(t).catch(()=>{});this.cap(p.pc)})},
+ cap(pc){const s=pc.getSenders()[0];if(!s||!s.getParameters)return;const p=s.getParameters();if(!p.encodings||!p.encodings.length)return;Object.assign(p.encodings[0],{maxBitrate:400000,maxFramerate:15,scaleResolutionDownBy:this.pcs.size>2?1.5:1});s.setParameters(p).catch(()=>{})},
+ hang(k){const p=this.pcs.get(k);if(p){this.pcs.delete(k);p.pc.close();const q=this.people.get(k);if(q)q.stream=null}},
+ meet(){for(const[k,p]of this.people)if(k!==this.me&&p.here&&!this.pcs.has(k)&&this.me>k)this.dial(k)},
+ line(k){const pc=new RTCPeerConnection({iceServers:this.ice||[{urls:["stun:stun.l.google.com:19302","stun:stun.cloudflare.com:3478"]}]}),p={pc,wait:[]};this.pcs.set(k,p);const st=this.media();pc.addTrack(st.getVideoTracks()[0],st);
+  pc.onicecandidate=e=>e.candidate&&this.tell({t:"sig",to:k,d:{ice:e.candidate.toJSON()}});pc.ontrack=e=>{const q=this.people.get(k);if(q){q.stream=e.streams[0];draw()}};
+  pc.onconnectionstatechange=()=>{if(this.pcs.get(k)!==p)return;if(pc.connectionState==="connected"){p.ok=true;this.cap(pc);draw()}if(pc.connectionState==="failed"){this.hang(k);draw();const n=this.people.get(k);if(n){n.fails=(n.fails||0)+1;if(this.me>k&&n.fails<4)setTimeout(()=>this.meet(),3000*n.fails)}}};return p},
+ async dial(k){const p=this.line(k);try{await p.pc.setLocalDescription(await p.pc.createOffer());this.tell({t:"sig",to:k,d:{sdp:p.pc.localDescription.toJSON()}})}catch{this.hang(k)}},
+ async sig(k,d){if(!this.people.has(k)||!d)return;let p=this.pcs.get(k);try{if(d.sdp&&d.sdp.type==="offer"){if(this.me>k)return;this.hang(k);p=this.line(k);await p.pc.setRemoteDescription(d.sdp);await p.pc.setLocalDescription(await p.pc.createAnswer());this.tell({t:"sig",to:k,d:{sdp:p.pc.localDescription.toJSON()}})}else if(!p)return;else if(d.sdp&&d.sdp.type==="answer")await p.pc.setRemoteDescription(d.sdp);else if(d.ice){if(p.pc.remoteDescription)await p.pc.addIceCandidate(d.ice);else p.wait.push(d.ice);return}for(const i of p.wait.splice(0))await p.pc.addIceCandidate(i)}catch(e){console.warn("video link",e)}}};
+setInterval(()=>{if(net.on&&net.ws){if(Date.now()-net.last>40000)net.ws.close();else net.tell({t:"ping"})}},12000);
+const okTeam=t=>Array.isArray(t)?t.slice(0,6).filter(m=>m&&typeof m==="object").map(m=>({sp:m.sp|0,lv:m.lv|0,hp:m.hp|0,mx:m.mx|0,nick:String(m.nick||"").slice(0,11),pid:m.pid>>>0,ck:m.ck|0,egg:!!m.egg})):null;
+const myName=()=>$("me").value.trim().slice(0,16);
+const line=(t,who)=>{const l=$("log"),low=l.scrollHeight-l.scrollTop-l.clientHeight<40,p=el("p");if(who)p.append(el("b",who+": "));p.append(t);l.append(p);while(l.children.length>200)l.firstChild.remove();if(low)l.scrollTop=l.scrollHeight};
+const label=m=>m.egg?"Egg":"Lv "+m.lv+" "+(names[m.sp]||"No. "+m.sp)+(m.nick&&m.nick.toLowerCase()!==(names[m.sp]||"").toLowerCase()?" ("+m.nick+")":"");
+function draw(){const box=$("mates"),keep={};box.querySelectorAll(".mate").forEach(e=>keep[e.dataset.k]=e);let n=0;for(const[k,p]of net.people){if(k===net.me)continue;n++;let e=keep[k];delete keep[k];if(!e){e=el("div",undefined,"mate");e.dataset.k=k;const v=el("video");v.muted=v.autoplay=v.playsInline=true;e.append(v,el("b"),el("ul"),btn("Trade",()=>openTrade(k)));box.append(e)}const v=e.querySelector("video"),b=e.querySelector("button");if(p.stream&&v.srcObject!==p.stream){v.srcObject=p.stream;v.play().catch(()=>{})}v.setAttribute("aria-label",p.name+"'s screen");txtE(e.querySelector("b"),p.name+(p.here?p.away?" (away)":"":" (reconnecting)"));b.setAttribute("aria-label","Trade with "+p.name);b.disabled=!p.here||!p.team||!team;e.querySelector("ul").replaceChildren(...(p.team?p.team.map(m=>el("li",label(m)+(m.hp||m.egg?"":", fainted"))):[el("li","No team yet")]))}Object.values(keep).forEach(e=>e.remove());$("alone").hidden=n>0;if(tradeWith&&!net.people.has(tradeWith)){$("trade").hidden=true;tradeWith=null}}
+const txtE=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+
+/* ---- trading: the server collects both Pokémon, then both games are written, or neither ---- */
+let stuck=0,deal=null,trading=false,tradeWith=null;const same=(m,q)=>!!m&&!!q&&Number.isInteger(m.pid)&&m.pid===q.pid&&Number.isInteger(m.ck)&&m.ck===q.ck;
+const sayDeal=o=>net.tell({t:"deal",...o});
+function endDeal(){$("offer").hidden=$("trade").hidden=true;tradeWith=null;clearTimeout(stuck);deal=null;document.title="Boundless Black 2 setup";if(trading){trading=false;run(true);fT=0}}
+function usable(slot,got){return team&&team.some((m,i)=>i===slot?(!got.egg&&got.hp>0):(!m.egg&&m.hp>0))}
+async function openTrade(k){const p=net.people.get(k),T=$("trade");if(!p||!p.team||!team||deal)return line(deal?"Finish the trade you're in first.":"You both need a game running with at least one Pokémon.");tradeWith=k;
+ const mine=team.slice(),theirs=p.team.slice(),pick=(id,t,l)=>{const s=el("select");s.id=id;t.forEach((m,i)=>{const o=el("option",label(m));o.value=i;s.append(o)});const w=el("label",l);w.append(s);return w},r=el("div",undefined,"row");
+ const close=()=>{T.hidden=true;tradeWith=null;const c=[...document.querySelectorAll(".mate")].find(e=>e.dataset.k===k);c&&c.querySelector("button").focus()};
+ r.append(btn("Offer trade",()=>{const a=+$("ta").value,b=+$("tb").value;if(!usable(a,theirs[b]))return line("That would leave you with no Pokémon able to battle.");sayDeal({k:"offer",to:k,give:{slot:a,pid:mine[a].pid,ck:mine[a].ck},get:{slot:b,pid:theirs[b].pid,ck:theirs[b].ck}});T.hidden=true;tradeWith=null},"go"),btn("Cancel",close));
+ T.replaceChildren(el("h3","Trade with "+p.name),el("p","Save first, and don't trade during a battle."),pick("ta",mine,"You give"),pick("tb",theirs,"You get"),r);T.setAttribute("aria-label","Trade with "+p.name);T.hidden=false;T.onkeydown=e=>{e.stopPropagation();if(e.key==="Escape")close()};$("ta").focus()}
+async function onDeal(m){const O=$("offer");
+ if(m.k==="ask"){deal={id:m.id,state:"asked"};const g=okTeam([m.get])[0],v=okTeam([m.give])[0];O.replaceChildren(el("h3",String(m.with).slice(0,20)+" wants to trade"),el("p","You give "+label(v)+"."),el("p","You get "+label(g)+"."),el("p","The offer lasts 60 seconds. Save first, and don't accept during a battle.","dim"));const r=el("div",undefined,"row");r.append(btn("Accept",()=>{if(!deal||deal.id!==m.id)return;const s=team?team.findIndex(x=>same(x,v)):-1;if(s<0||!usable(s,g)){sayDeal({k:"cancel",id:m.id,why:"their team changed or they'd have no Pokémon able to battle"});return}deal.state="accepted";O.hidden=true;sayDeal({k:"accept",id:m.id})},"go"),btn("Decline",()=>sayDeal({k:"cancel",id:m.id})));O.append(r);O.hidden=false;document.title="Trade offer!";return}
+ if(m.k==="wait"){deal={id:m.id,state:"offered"};const r=el("div",undefined,"row");r.append(btn("Cancel offer",()=>sayDeal({k:"cancel",id:m.id})));O.replaceChildren(el("h3","Waiting for "+String(m.with).slice(0,20)),el("p","You offered "+label(okTeam([m.give])[0])+" for "+label(okTeam([m.get])[0])+"."),r);O.hidden=false;return}
+ if(m.k==="no"){if(m.id===null||(deal&&deal.id===m.id)){line("No trade. "+String(m.why).slice(0,200));if(m.id!==null)endDeal()}return}
+ if(!deal||deal.id!==m.id)return m.k==="commit"&&sayDeal({k:"broken",id:m.id});
+ if(m.k==="ready"){if(deal.state!=="offered"&&deal.state!=="accepted")return;const D=deal;D.state="ready";O.hidden=true;trading=true;run(false);clearTimeout(stuck);stuck=setTimeout(()=>{if(deal===D){line(D.state==="wrote"?"The connection dropped before the trade was confirmed. Your new Pokémon is in place, but check with your friend before you save.":"The trade was cancelled because the connection dropped.");endDeal()}},90000);line("Trading. Your game is paused for a moment.");await look();if(deal!==D)return;const c=current(),s=m.slot,no=why=>sayDeal({k:"cancel",id:m.id,why});
+  if(!c||!c.sure)return no("the game is in a battle");if(!Number.isInteger(s)||s<0||s>=c.team.length||!same(c.team[s],m.mon))return no("the Pokémon changed");const H=heap(),o=c.at[0]+8+220*s;D.slot=s;D.old=H.slice(o,o+220);D.want=okTeam([m.get])[0];return sayDeal({k:"bytes",id:m.id,data:b64(D.old)})}
+ if(m.k==="commit"){if(deal.state==="wrote")return sayDeal({k:"applied",id:m.id});if(deal.state!=="ready"||!deal.old)return sayDeal({k:"broken",id:m.id});let d,g;try{d=un64(m.data);g=d.length===220&&RAM.read(d,0)}catch{}const c=current();if(!g||!same(g,deal.want)||!c||!c.sure||!write(c,deal.slot,deal.old,d))return sayDeal({k:"broken",id:m.id});deal.state="wrote";deal.fresh=d;deal.got=g;return sayDeal({k:"applied",id:m.id})}
+ if(m.k==="undo"){const c=current();if(deal.state==="wrote"&&c)write(c,deal.slot,deal.fresh,deal.old);line(String(m.why).slice(0,200));endDeal();watch();return}
+ if(m.k==="done"){line("Trade complete. You got "+label(deal.got)+". Save your game now.");endDeal();watch()}}
+/* swap one record, only where the expected one still is */
+function write(c,slot,from,to){const H=heap(),n=H.length;const at=c.at.map(a=>a+8+220*slot).filter(o=>Number.isInteger(o)&&o>0&&o+220<=n&&from.every((x,i)=>H[o+i]===x));if(!at.length||at.length!==c.at.length)return false;for(const o of at)H.set(to,o);return true}
+
+/* ---- room controls ---- */
+const named=()=>{const n=myName();if(!n){txt("roomnote","Type your name first.");txt("bannernote","Type your name first.");($("banner").hidden?$("me"):$("me2")).focus();return""}LS.set("bb2name",n);return n};
+const go=m=>{if(net.on)return;const name=named();if(!name)return;$("make").disabled=$("join").disabled=true;txt("roomnote","Connecting…");txt("bannernote","Connecting…");net.connect({...m,name})};
+$("make").onclick=()=>go({t:"make"});$("join").onclick=()=>{const c=$("room").value.trim().toUpperCase();if(c.length!==8)return txt("roomnote","Type the 8-character code your friend sent.");go({t:"join",room:c})};
+twice($("leave"),"Leave the room?",()=>net.leave());$("invite").onclick=e=>{seedy();copy(link(net.code),e.currentTarget)};
+$("chat").onsubmit=e=>{e.preventDefault();const x=$("msg").value.trim();if(x)net.tell({t:"chat",x});$("msg").value=""};
+for(const i of["msg","me","me2","room","seed"])for(const k of["keydown","keyup","keypress"])$(i).addEventListener(k,e=>e.stopPropagation());
+$("me2").oninput=()=>$("me").value=$("me2").value;$("me").oninput=()=>$("me2").value=$("me").value;$("joinb").onclick=()=>go({t:"join",room:invite});
+
+/* ---- start up ---- */
+function loadLink(){const q=new URLSearchParams(location.hash.slice(1));if(!q.has("seed")||playing)return false;set(Object.fromEntries(q));const c=(q.get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);if(c&&!net.on){invite=c;$("room").value=c;txt("bannercode",c);$("banner").hidden=false}txt("hint","Your friend's shuffle is loaded.");return true}
+$("seed").value=rnd(8);set(PRE.classic);$("me").value=$("me2").value=LS.get("bb2name")||"";$("core").value=LS.get("bb2core")||(navigator.deviceMemory&&navigator.deviceMemory<8?"desmume2015":"melonds");$("core").onchange=()=>LS.set("bb2core",$("core").value);
+if(!loadLink()){const o=LS.json("bb2opts",null);o&&set(o)}addEventListener("hashchange",loadLink);
+if(matchMedia("(pointer:coarse) and (max-width:820px)").matches)$("phone").hidden=false;$("phonelink").onclick=e=>copy(location.href,e.currentTarget);
+btns();store.get().then(f=>{if(f&&!game&&!busy){ready(f,"It was still in this browser from last time.",false);txt("hello",myName()?"Welcome back, "+myName():"Welcome back")}});
+{const s=net.seat();if(s&&s.room&&s.key&&wsURL()){Object.assign(net,{on:true,code:s.room,me:s.id,key:s.key});net.connect({t:"join",room:s.room,id:s.id,key:s.key,name:myName()||"Player"})}}
+/* app install */
+let ask=null;const standalone=matchMedia("(display-mode: standalone)").matches||/ BoundlessApp\//.test(navigator.userAgent);$("app").hidden=standalone;if(EXE){$("exe").href=EXE;$("exebox").hidden=false}addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;$("install").hidden=false;$("howto").hidden=true});$("install").onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;$("install").hidden=true};addEventListener("appinstalled",()=>{$("app").hidden=true});
+if("serviceWorker"in navigator&&isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
+window.BB2={net,watch,current,look,ready,play,begin,state:()=>({team,deal:deal&&deal.state,trading,playing,started,rate:lastFps})};
+}
+</script>
