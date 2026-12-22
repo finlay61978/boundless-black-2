@@ -6,7 +6,7 @@ const PORT = process.env.PORT || 8080, ROOT = path.join(__dirname, "public");
 const MAX_PLAYERS = 6, MAX_ROOMS = 500, KEEP_ROOM = 30 * 60e3, KEEP_SEAT = 5 * 60e3, MAX_MSG = 64 * 1024;
 const ORIGINS = (process.env.ALLOW_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
-const rooms = new Map(), perIp = new Map();
+const started = Date.now(), rooms = new Map(), perIp = new Map();
 const rnd = n => Array.from(crypto.randomBytes(n), b => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b % 31]).join("");
 const clean = n => String(n ?? "").replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 16) || "Player";
 const ICE = (() => { try { return JSON.parse(process.env.ICE_SERVERS || "null"); } catch { return null; } })();
@@ -82,6 +82,11 @@ function got(c, m) {
     if (m.t === "make") { if (rooms.size >= MAX_ROOMS) return send(c, { t: "no", x: "The server is full right now. Try again later." }); let code; do code = rnd(8); while (rooms.has(code)); R = { code, people: new Map(), deals: new Map(), past: new Map(), idle: 0 }; rooms.set(code, R); }
     else {
       R = rooms.get(String(m.room).toUpperCase());
+      /* after a restart or a nap the server has forgotten its rooms: players who were in one bring it back with their old seat */
+      if (typeof m.id === "string" && /^[A-Z0-9]{12}$/.test(m.id) && typeof m.key === "string" && /^[A-Z0-9]{24}$/.test(m.key) && /^[A-Z0-9]{8}$/.test(String(m.room)) && Date.now() - started < 10 * 60e3) {
+        if (!R && rooms.size < MAX_ROOMS) { R = { code: String(m.room), people: new Map(), deals: new Map(), past: new Map(), idle: 0, revived: true }; rooms.set(R.code, R); }
+        if (R && R.revived && !R.people.has(m.id) && R.people.size < MAX_PLAYERS) { let name = clean(m.name); const names = new Set([...R.people.values()].map(p => p.name)); for (let i = 2, b = name; names.has(name); i++) name = b.slice(0, 13) + " " + i; R.people.set(m.id, { name, key: m.key, team: null, c: null, left: 0, away: false, n: 0 }); }
+      }
       if (!R) { if (++c.bad > 8) return c.end(); return send(c, { t: "no", gone: true, x: "No room has that code. Check it, or make a new room." }); }
       const old = R.people.get(String(m.id)); if (old && typeof m.key === "string" && old.key === m.key) return seat(c, R, String(m.id));
     }
