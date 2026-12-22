@@ -32,12 +32,6 @@ const api = {
   GetAsyncKeyState: u.func("__stdcall", "GetAsyncKeyState", "int16", ["int"]),
   PostMessageW: u.func("__stdcall", "PostMessageW", "bool", [P, "uint32", "uint64", "int64"]),
 };
-const g = koffi.load("gdi32.dll");
-const draw = {
-  GetDC: u.func("__stdcall", "GetDC", P, [P]), ReleaseDC: u.func("__stdcall", "ReleaseDC", "int", [P, P]), PrintWindow: u.func("__stdcall", "PrintWindow", "bool", [P, P, "uint32"]),
-  CreateCompatibleDC: g.func("__stdcall", "CreateCompatibleDC", P, [P]), CreateCompatibleBitmap: g.func("__stdcall", "CreateCompatibleBitmap", P, [P, "int", "int"]), SelectObject: g.func("__stdcall", "SelectObject", P, [P, P]), DeleteObject: g.func("__stdcall", "DeleteObject", "bool", [P]), DeleteDC: g.func("__stdcall", "DeleteDC", "bool", [P]),
-  SetStretchBltMode: g.func("__stdcall", "SetStretchBltMode", "int", [P, "int"]), StretchBlt: g.func("__stdcall", "StretchBlt", "bool", [P, "int", "int", "int", "int", P, "int", "int", "int", "int", "uint32"]), GetDIBits: g.func("__stdcall", "GetDIBits", "int", [P, P, "uint32", "uint32", "void *", "void *", "uint32"]),
-};
 const rect = b => ({ x: b.readInt32LE(0), y: b.readInt32LE(4), w: b.readInt32LE(8) - b.readInt32LE(0), h: b.readInt32LE(12) - b.readInt32LE(4) });
 const same = (a, b) => BigInt(a) === BigInt(b);
 module.exports = {
@@ -65,23 +59,15 @@ module.exports = {
   owner: w => Number(api.GetWindow(w, 4)), child: w => Number(api.GetWindow(w, 5)),
   /** Out of sight while it starts: fully see-through, and never on the taskbar. */
   veil(w) { api.SetWindowLongPtrW(w, -20, BigInt(api.GetWindowLongPtrW(w, -20)) | 0x80080n); api.SetLayeredWindowAttributes(w, 0, 0, 2); },
-  unveil(w) { api.SetLayeredWindowAttributes(w, 0, 255, 2); api.SetWindowLongPtrW(w, -20, BigInt(api.GetWindowLongPtrW(w, -20)) & ~0x80000n); },
+  unveil(w) { api.SetLayeredWindowAttributes(w, 0, 255, 2); api.SetWindowLongPtrW(w, -20, BigInt(api.GetWindowLongPtrW(w, -20)) & ~0x80080n); },
+  /** Windows won't let some windows be captured unless they count as an app of their own; that also gives them a taskbar button, so only when needed. */
+  expose: w => api.SetWindowLongPtrW(w, -20, BigInt(api.GetWindowLongPtrW(w, -20)) | 0x40000n),
   /** Keep the game window above our own window, and minimise it with ours. */
   adopt: (w, parent) => api.SetWindowLongPtrW(w, -8, parent),
   place: (w, r) => api.SetWindowPos(w, 0, r.x, r.y, r.w, r.h, 0x4000 | 0x0010 | 0x0004 | 0x0200),
   rect(w) { const b = Buffer.alloc(16); return api.GetWindowRect(w, b) ? rect(b) : null; },
   client(w) { const b = Buffer.alloc(16), p = Buffer.alloc(8); if (!api.GetClientRect(w, b) || !api.ClientToScreen(w, p)) return null; const r = rect(b); return { x: p.readInt32LE(0), y: p.readInt32LE(4), w: r.w, h: r.h }; },
   focus: w => api.SetForegroundWindow(w), front: () => api.GetForegroundWindow(), same,
-  /** A small picture of one window, as RGBA rows from the top. Asks Windows for that window alone, so nothing in front of it or beside it can be in the picture. */
-  grab(w, W, H) {
-    const r = this.rect(w); if (!r || r.w < 8 || r.h < 8) return null; const dc = draw.GetDC(0), a = draw.CreateCompatibleDC(dc), b = draw.CreateCompatibleDC(dc), A = draw.CreateCompatibleBitmap(dc, r.w, r.h), B = draw.CreateCompatibleBitmap(dc, W, H), a0 = draw.SelectObject(a, A), b0 = draw.SelectObject(b, B);
-    try {
-      if (!draw.PrintWindow(w, a, 2)) return null; const c = Math.round(Math.min(r.w, r.h * W / H)), d = Math.round(Math.min(r.h, r.w * H / W));
-      draw.SetStretchBltMode(b, 4); draw.StretchBlt(b, 0, 0, W, H, a, (r.w - c) >> 1, (r.h - d) >> 1, c, d, 0xCC0020); draw.SelectObject(b, b0);
-      const i = Buffer.alloc(40), o = Buffer.alloc(W * H * 4); i.writeUInt32LE(40, 0); i.writeInt32LE(W, 4); i.writeInt32LE(-H, 8); i.writeUInt16LE(1, 12); i.writeUInt16LE(32, 14);
-      if (!draw.GetDIBits(b, B, 0, H, o, i, 0)) return null; const v = new Uint32Array(o.buffer, o.byteOffset, W * H); for (let n = 0; n < v.length; n++) { const x = v[n]; v[n] = 0xff000000 | (x & 0xff) << 16 | x & 0xff00 | x >>> 16 & 0xff; } return o;
-    } finally { draw.SelectObject(a, a0); draw.SelectObject(b, b0); draw.DeleteObject(A); draw.DeleteObject(B); draw.DeleteDC(a); draw.DeleteDC(b); draw.ReleaseDC(0, dc); }
-  },
   held: vk => (api.GetAsyncKeyState(vk) & 0x8000) !== 0,
   post: (w, m, wp, lp) => api.PostMessageW(w, m, wp, lp),
 };

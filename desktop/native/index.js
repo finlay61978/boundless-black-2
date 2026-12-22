@@ -19,7 +19,7 @@ function setup({ ours, resources }) {
     ram: () => p.ram(), pause: on => p.pause(on), turbo: on => p.turbo(on), button: (i, d) => p.button(i, d), swap: (a, f, t) => p.swap(a, f, t), place: r => p.show(r),
     focus: () => { if (ourFront()) p.focus(); },
     // screen capture needs a click in the page; the app stands in for it, only for this one function and only for the game's window
-    share: () => { if (p.status()) win.webContents.executeJavaScript("window.BB2share&&window.BB2share()", true).catch(() => {}); },
+    share: again => { if (!p.status()) return; if (again) win32.expose(p.game.hwnd); win.webContents.executeJavaScript("window.BB2share&&window.BB2share()", true).catch(() => {}); },
   };
   ipcMain.handle("bb2", async (e, name, args) => {
     const f = e.senderFrame; if (!win || win.isDestroyed() || e.sender !== win.webContents || !f || f.parent || !ours(f.url)) return { e: "origin" };
