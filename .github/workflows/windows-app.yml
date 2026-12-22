@@ -13,7 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --save-dev electron@latest electron-builder@latest
+      - run: npm install --no-audit --no-fund
+      - run: node fetch-melonds.js
       - run: npm run dist
       - run: gh release view app >/dev/null 2>&1 || gh release create app --title "Windows app" --notes "Download Boundless-Black-2-Setup.exe and open it."
         env: { GH_TOKEN: "${{ github.token }}" }
