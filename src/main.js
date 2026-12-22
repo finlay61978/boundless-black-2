@@ -3,7 +3,7 @@
 /* If the page is hosted somewhere other than its own server, put the server address here, for example "wss://example.com". */
 const SERVER="";
 /* The Windows app's download address. The button stays hidden while this is empty. */
-const EXE="";
+const EXE="https://github.com/finlay61978/boundless-black-2/releases/download/app/Boundless-Black-2-Setup.exe";
 const VER=2; /* raise this whenever the shuffle rules change, so old saves are never loaded into a different game */
 const $=i=>document.getElementById(i),PATCH="https://magickappy.github.io/boundless-black-2/download/boundless-black-2-v1.1.0.xdelta",EJS="https://cdn.emulatorjs.org/4.2.3/data/";
 const IDS=["seed","wild","start","train","lvl","abil","moves","stats","sim","noleg","fair","diff"],PICK=["wild","start","train","lvl","abil","moves","stats"];
