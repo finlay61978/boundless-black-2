@@ -672,6 +672,55 @@ async function applyCode(ctx){const{O,log}=ctx,on=x=>!!x&&x!=="0";if(!on(O.nocap
 </script>
 
 <script>
+/* The fast player: melonDS, run by our Windows app (desktop/native). This file only does something inside that app, where window.BB2Native exists.
+   main.js calls BB2Fast(hooks) once and gets back the few things it would otherwise ask EmulatorJS for. */
+if(window.BB2Native&&sessionStorage.getItem("bb2browser")!=="1")window.BB2Fast=({$,el,txt,line,LS,b64,un64,running,inRoom,over,remember})=>{
+const A=window.BB2Native,ROM=536870912,STEP=8<<20,DIR="/data/saves/";
+let job=Promise.resolve(),box=null,pic=null,cap=null,film=null,last="",simple=false,wantFast=false;
+const N={ram:null,
+ has:id=>A.hasRom(id).catch(()=>false),
+ /* the shuffled game goes to a file on this computer in pieces; the last few games are kept so Continue is quick */
+ async put(id,blob){if(!blob||blob.size!==ROM)throw new Error("size");await A.romBegin(id,ROM);for(let o=0;o<ROM;o+=STEP){await A.romChunk(id,o,new Uint8Array(await blob.slice(o,o+STEP).arrayBuffer()));txt("idle","Getting the game ready "+Math.round((o+STEP)/ROM*100)+"%")}await A.romEnd(id)},
+ async play(blob,g,b){box=b;pic=el("canvas");pic.width=256;pic.height=384;pic.style.cssText="width:100%;height:100%;object-fit:contain;display:block";box.append(pic);paint();
+  if(blob)await N.put(g.id,blob);await saves(g);txt("idle","Starting the game");fit();await A.start(g.id,4);setInterval(fit,200);setInterval(share,1000)},
+ run(on){job=job.catch(()=>{}).then(()=>A.pause(!on));job.catch(()=>{});return job},
+ /* a fresh copy of the console's memory, taken after any pause has really happened */
+ async pull(){try{await job;N.ram=new Uint8Array(await A.ram())}catch{N.ram=null}},
+ write:(at,slot,from,to)=>A.swap(at.map(a=>a+8+220*slot),from,to).catch(()=>false),
+ fast(on){wantFast=on;A.turbo(on).catch(()=>{})},focus(){A.focus().catch(()=>{})},
+ path:id=>DIR+id+".sav",
+ async save(){line("Getting your save…");const s=await A.getSave(now()).catch(()=>null);return s&&s.bytes},
+ why(e){const c=/(\w+)$/.exec(String(e&&e.message)),t={space:"There isn't enough free space on this computer. The game needs about 1 GB.",blocked:"Windows or your antivirus stopped the game player from starting. Allow melonDS in Boundless Black 2, then try again.",damaged:"Part of the app is missing or damaged. Install the app again."}[c&&c[1]]||"The game player didn't start. Try once more.";slowWay();return t},
+ ready(){const c=$("core");if(c){const l=c.closest("label");if(l)l.hidden=true}txt("minenote","Your saves are kept on this computer. Back them up now and then.");
+  const k=document.querySelector(".keysbox p");if(k)k.textContent="Arrows move. Z is A, X is B, A is X, S is Y. Q and E are L and R. Enter is Start, V is Select. Hold Space for turbo. Click the bottom screen to touch it. Game controllers work too.";
+  const k2=document.querySelectorAll(".keysbox p")[1];if(k2)k2.textContent="Click the game to give it the keyboard back after chatting. Press Esc to leave full screen. Save inside the game as normal.";
+  const s=el("style",".playing.keys .keysbox{left:auto;right:auto;width:min(520px,90vw);bottom:62px}");document.head.append(s);
+  const n=sessionStorage.getItem("bb2note");if(n){sessionStorage.removeItem("bb2note");txt("minenote",n)}}};
+let id="";const now=()=>id;
+/* if the fast player can't run on this computer, the browser player is still there. The newest save goes with the game. */
+function slowWay(){if($("slowway"))return;const b=el("button","Use the browser player instead");b.type="button";b.id="slowway";b.style.marginTop="14px";b.onclick=async()=>{b.disabled=true;try{const s=await A.getSave(id);if(s){LS.set("bb2pend:"+id,JSON.stringify({path:N.path(id),save:b64(s.bytes)}));if(game)remember({...game,core:"melonds"})}}catch{}sessionStorage.setItem("bb2browser","1");over();location.reload()};$("err").after(b)}
+let game=null;
+/* brings over a save made in the browser player, or a backup the player just added. Whatever it replaces is kept. */
+async function saves(g){id=g.id;game=g;const pend=LS.json("bb2pend:"+id,null);
+ if(pend){try{await A.putSave(id,un64(pend.save));LS.del("bb2pend:"+id);line("Your backup was loaded.");return}catch{line("Your backup couldn't be loaded. Add the file again.")}}
+ try{const o=await old(id);if(o&&o.at>await A.saveTime(id)){await A.putSave(id,o.bytes);line("Your save from the browser player was brought over.")}}catch{line("Your save from the browser player couldn't be brought over. It's still there.")}}
+/* EmulatorJS keeps its save folder in a database named after the folder */
+const old=id=>new Promise(async done=>{try{if(indexedDB.databases&&!(await indexedDB.databases()).some(d=>d.name==="/data/saves"))return done(null);const q=indexedDB.open("/data/saves");q.onerror=()=>done(null);q.onsuccess=()=>{const d=q.result;if(!d.objectStoreNames.contains("FILE_DATA")){d.close();return done(null)}let best=null;const c=d.transaction("FILE_DATA").objectStore("FILE_DATA").openCursor();c.onerror=()=>{d.close();done(null)};c.onsuccess=()=>{const x=c.result;if(!x){d.close();return done(best)}const f=String(x.key).split("/").pop(),v=x.value;if((f===id+".sav"||f===id+".dsv"||f===id+".srm")&&v&&v.contents&&v.contents.length>=1000){const at=+new Date(v.timestamp);if(!best||at>best.at)best={at,bytes:new Uint8Array(v.contents)}}x.continue()}}}catch{done(null)}});
+/* where the game window sits: exactly over the game area, but never over a trade box or the key list */
+function fit(){if(!box)return;let r=null;if(running()||!$("idle").hidden){if(document.body.classList.contains("playing")||document.fullscreenElement){const b=$("screen").getBoundingClientRect();let{left:x,top:y,right:X,bottom:Y}=b;for(const q of[$("trade"),$("offer"),document.querySelector(".keysbox")]){if(!q||q.hidden||document.fullscreenElement)continue;const o=q.getBoundingClientRect();if(!o.width||!o.height||o.left>=X||o.right<=x||o.top>=Y||o.bottom<=y)continue;if(o.top-y>120)Y=o.top;else y=Math.min(Y,o.bottom)}const k=devicePixelRatio;if(X-x>40&&Y-y>60)r={x:Math.round(x*k),y:Math.round(y*k),w:Math.round((X-x)*k),h:Math.round((Y-y)*k)}}}
+ const s=JSON.stringify(r);if(s!==last){last=s;A.place(r).catch(()=>{last=""})}}
+addEventListener("resize",()=>requestAnimationFrame(fit));document.addEventListener("scroll",fit,true);document.addEventListener("fullscreenchange",()=>setTimeout(()=>{fit();N.focus()},80));
+/* friends see a small copy of the game window, drawn here so it costs the same as before */
+function paint(){const x=pic.getContext("2d");x.imageSmoothingQuality="high";if(film&&film.videoWidth){const w=film.videoWidth,h=film.videoHeight,c=Math.min(w,h*2/3),d=Math.min(h,w*1.5);x.drawImage(film,(w-c)/2,(h-d)/2,c,d,0,0,256,384)}else{x.fillStyle="#0b1417";x.fillRect(0,0,256,384)}}
+function share(){if(!running())return;const live=cap&&cap.getVideoTracks()[0].readyState==="live";if(inRoom()&&!live)A.share().catch(()=>{});else if(!inRoom()&&live){cap.getTracks().forEach(t=>t.stop());cap=null}}
+let asking=false,beat=0;window.BB2share=async()=>{if(asking||!inRoom())return;asking=true;try{cap=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{max:20},width:{max:768},height:{max:1152}},audio:false});film=el("video");film.muted=true;film.srcObject=cap;await film.play();clearInterval(beat);beat=setInterval(paint,66)}catch(e){console.warn("live picture",e)}finally{setTimeout(()=>{asking=false},4000)}};
+A.on(m=>{if(m.t==="escape"&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ if(m.t==="speed"&&running()){N.fps=m.fps;const t=m.paused?"Paused":m.fps>66?"Turbo, "+(m.fps/60).toFixed(1)+" times speed":m.fps>=57?"Full speed":"Speed "+Math.round(m.fps/.6)+"%";txt("rate",t);N.kind=m.renderer;if(m.turbo!==wantFast&&!m.paused)A.turbo(wantFast).catch(()=>{})}
+ if(m.t==="simple"&&!simple){simple=true;line("This computer's graphics are slow with the sharper picture. Next time the game starts, it will use the simpler one.")}
+ if(m.t==="exit"&&running()&&!m.asked){sessionStorage.setItem("bb2note","The game closed. Your save was kept. Press Continue to carry on.");over();location.reload()}});
+return N};
+</script>
+<script>
 {
 /* If the page is hosted somewhere other than its own server, put the server address here, for example "wss://example.com". */
 const SERVER="";
@@ -749,7 +798,9 @@ $("share").onclick=e=>{seedy();copy(link(),e.currentTarget)};
 function drawGames(){const l=gamesList().slice(0,5);$("mine").hidden=!l.length||playing;$("minelist").replaceChildren(...l.map(g=>{const old=g.opts&&g.ver!==VER,b=btn("Continue",()=>begin(g));b.disabled=!game||busy||old;b.setAttribute("aria-label","Continue "+g.label);const li=el("li"),t=el("span",g.label);t.append(el("small",old?"Made with an older version of this site":"Last played "+new Date(g.at).toLocaleDateString(undefined,{day:"numeric",month:"short"})));li.append(t,b);return li}))}
 
 /* ---- playing ---- */
-const emu=()=>window.EJS_emulator,gm=()=>emu()&&emu().gameManager,heap=()=>emu()&&emu().Module&&emu().Module.HEAPU8,run=on=>{try{gm().toggleMainLoop(on?1:0)}catch{}};
+/* nat is the fast player inside the Windows app (src/native.js). It is null in a browser, where nothing changes. */
+const nat=window.BB2Fast?window.BB2Fast({$,el,txt,line,LS,b64,un64,running:()=>started,inRoom:()=>net.on,over:()=>{started=false},remember}):null;
+const emu=()=>window.EJS_emulator,gm=()=>emu()&&emu().gameManager,heap=()=>nat?nat.ram:emu()&&emu().Module&&emu().Module.HEAPU8,run=on=>{if(nat)return nat.run(on);try{gm().toggleMainLoop(on?1:0)}catch{}};
 let now=null,lastFps=null;
 /* after about 30 seconds of silence browsers switch to a rough stand-in audio clock, and the game follows it at 65% speed. An inaudible tone prevents that, including when the game is muted. */
 const steady=()=>{try{const M=emu().Module,x=M.AL&&M.AL.currentCtx&&M.AL.currentCtx.audioCtx;if(!x)return setTimeout(steady,2000);const o=x.createOscillator(),g=x.createGain();g.gain.value=2e-5;o.frequency.value=30;o.connect(g).connect(x.destination);o.start()}catch{}};
@@ -759,28 +810,30 @@ async function begin(g){if(playing||busy||!game)return;
  if(navigator.locks){const got=await new Promise(y=>navigator.locks.request("bb2-"+g.id,{ifAvailable:true},l=>{y(!!l);return l?new Promise(()=>{}):null}).catch(()=>y(true)));if(!got)return fail("This game is already open in another tab. Close that one first, so your save isn't overwritten.","Already open")}
  try{if(navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch{}
  playing=true;now=g;btns();enterPlay();txt("idle",g.opts?"Shuffling":"Starting");
- if(!g.opts)return play(game,g);if(!shuffleThen(g.opts,b=>play(b,g)))leavePlay(true)}
+ if(!g.opts)return play(game,g);if(nat&&await nat.has(g.id))return play(null,g);if(!shuffleThen(g.opts,b=>play(b,g)))leavePlay(true)}
 function play(blob,g){playing=true;now=g;remember(g);txt("idle","Starting. This can take a few seconds.");const box=el("div");box.id="game";$("screen").append(box);
+ const begun=()=>{started=true;$("idle").hidden=true;for(const i of["full","fast","getsave"])$(i).disabled=false;net.video();if(!nat)steady();setInterval(flush,20000);setInterval(watch,2500);if(!nat)setInterval(speed,5000);focusGame();refit()};
+ if(nat)return nat.play(blob,g,box).then(begun,e=>{box.remove();fail(nat.why(e),"The game didn't start")});
  let E;Object.defineProperty(window,"EJS_emulator",{configurable:true,get:()=>E,set:v=>{E=v;try{v.on("saveDatabaseLoaded",fs=>placeSave(fs,g))}catch{}}});
  Object.assign(window,{EJS_player:"#game",EJS_core:g.core||"melonds",EJS_gameName:g.id,EJS_gameID:1,EJS_gameUrl:new File([blob],g.id+".nds"),EJS_pathtodata:EJS,EJS_startOnLoaded:true,EJS_threads:!!self.crossOriginIsolated&&!/nothreads/.test(location.search),EJS_color:"#c8371b",EJS_backgroundColor:"#0b1417",EJS_disableDatabases:true,EJS_Buttons:{cacheManager:false,exitEmulation:false,saveSavFiles:false,loadSavFiles:false},
   EJS_defaultOptions:{melonds_touch_mode:"Touch",desmume_pointer_type:"touch",melonds_threaded_renderer:"enabled",lockMouse:"disabled","save-save-interval":"0"},
-  EJS_onGameStart:()=>{started=true;$("idle").hidden=true;for(const i of["full","fast","getsave"])$(i).disabled=false;net.video();steady();setInterval(flush,20000);setInterval(watch,2500);setInterval(speed,5000);focusGame();refit()}});
+  EJS_onGameStart:begun});
  const s=el("script");s.src=EJS+"loader.js";s.onerror=()=>{box.remove();s.remove();fail("The game player couldn't be downloaded. Check your connection and try again.")};document.body.append(s)}
-const focusGame=()=>{const c=document.querySelector("#game canvas")||$("game");if(c){c.tabIndex=-1;c.focus({preventScroll:true});emu()&&emu().elements&&emu().elements.parent&&emu().elements.parent.focus({preventScroll:true})}};
+const focusGame=()=>{if(nat)return nat.focus();const c=document.querySelector("#game canvas")||$("game");if(c){c.tabIndex=-1;c.focus({preventScroll:true});emu()&&emu().elements&&emu().elements.parent&&emu().elements.parent.focus({preventScroll:true})}};
 /* keep arrows and space for the game instead of scrolling the page */
 document.addEventListener("keydown",e=>{if(started&&document.body.classList.contains("playing")&&document.activeElement===document.body&&/^(Arrow|Space| )/.test(e.key===" "?"Space":e.key)){e.preventDefault();focusGame()}});
 let fA=0,fT=0,slow=0;function speed(){const f=gm().getFrameNum(),t=performance.now();if(fT&&!document.hidden&&!fast&&!trading){const p=Math.round((f-fA)/(t-fT)*1000/59.83*100);lastFps=p;slow=p<85?slow+1:0;txt("rate",p>=95?"Full speed":"Speed "+p+"%");if(slow===4)line("The game is running slowly. Close other tabs, or start this game again with the other player under Settings.")}fA=f;fT=t}
-let fast=false;$("fast").onclick=()=>{fast=!fast;gm().toggleFastForward(fast?1:0);$("fast").setAttribute("aria-pressed",fast);fT=0;focusGame()};
+let fast=false;$("fast").onclick=()=>{fast=!fast;nat?nat.fast(fast):gm().toggleFastForward(fast?1:0);$("fast").setAttribute("aria-pressed",fast);fT=0;focusGame()};
 $("full").onclick=()=>{const c=$("screen");(c.requestFullscreen||c.webkitRequestFullscreen).call(c)};
 $("keysb").onclick=()=>$("keysb").setAttribute("aria-expanded",document.body.classList.toggle("keys"));$("exit").onclick=()=>leavePlay(false);$("resume").onclick=enterPlay;
 
 /* ---- saves ---- */
 let syncing=false,savedAt=0;
-const flush=()=>{if(!started)return;try{gm().saveSaveFiles();if(!syncing&&gm().FS&&gm().FS.syncfs){syncing=true;gm().FS.syncfs(false,e=>{syncing=false;if(!e&&gm().getSaveFile(false)){savedAt=Date.now();txt("saved","Save kept in this browser at "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))}})}}catch{syncing=false}};
+const flush=()=>{if(!started||nat)return;try{gm().saveSaveFiles();if(!syncing&&gm().FS&&gm().FS.syncfs){syncing=true;gm().FS.syncfs(false,e=>{syncing=false;if(!e&&gm().getSaveFile(false)){savedAt=Date.now();txt("saved","Save kept in this browser at "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))}})}}catch{syncing=false}};
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flush();net.on&&net.tell({t:"away",v:document.hidden});fT=0});addEventListener("pagehide",flush);
 /* the emulator shuts itself down on this event even if the player chooses to stay, so it must not see it */
 addEventListener("beforeunload",e=>{if(!started)return;flush();e.preventDefault();e.returnValue="";e.stopImmediatePropagation()},true);
-$("getsave").onclick=()=>{flush();const d=gm().getSaveFile();if(!d||!d.length)return line("There's nothing to back up yet. Save inside the game first.");const f={app:"bb2save",v:1,game:now,path:gm().getSaveFilePath(),date:new Date().toISOString(),save:b64(d)};save(new Blob([JSON.stringify(f)],{type:"application/json"}),"BB2 "+now.label.replace(/[^\w -]/g,"")+" "+f.date.slice(0,10)+".bb2save");line("Backup downloaded. On another computer, add your game and then this file.")};
+$("getsave").onclick=async()=>{flush();const d=nat?await nat.save():gm().getSaveFile();if(!d||!d.length)return line("There's nothing to back up yet. Save inside the game first.");const f={app:"bb2save",v:1,game:nat?{...now,core:"melonds"}:now,path:nat?nat.path(now.id):gm().getSaveFilePath(),date:new Date().toISOString(),save:b64(d)};save(new Blob([JSON.stringify(f)],{type:"application/json"}),"BB2 "+now.label.replace(/[^\w -]/g,"")+" "+f.date.slice(0,10)+".bb2save");line("Backup downloaded. On another computer, add your game and then this file.")};
 function placeSave(fs,g){const k="bb2pend:"+g.id,p=LS.json(k,null);if(!p)return;try{const a=p.path.split("/");for(let i=2;i<a.length;i++)try{fs.mkdir(a.slice(0,i).join("/"))}catch{}if(fs.analyzePath(p.path).exists)fs.writeFile(p.path+".old",fs.readFile(p.path));fs.writeFile(p.path,un64(p.save));LS.del(k);line("Your backup was loaded.")}catch{line("Your backup couldn't be loaded. Add the file again.")}}
 async function restore(f){const bad=t=>fail(t,"Backup not loaded");if(started)return bad("Reload the page first, then add your backup before you press Continue.");try{if(f.size>3e6)throw 0;const j=JSON.parse(await f.text()),g=j.game;if(j.app!=="bb2save"||!g||!/^bb2[\w-]{1,40}$/.test(g.id)||!/^\/data\/saves\/[\w ./-]{1,90}$/.test(j.path)||j.path.includes("..")||!j.path.includes(g.id)||un64(j.save).length<1000)throw 0;const o=g.opts&&Object.fromEntries(ORDER.filter(k=>g.opts[k]!==undefined).map(k=>[k,typeof g.opts[k]==="boolean"?g.opts[k]:String(g.opts[k]).slice(0,60)]));if(o&&"bb2v"+g.ver+"-"+hash(JSON.stringify(o))!==g.id)throw 0;
   const core=g.core==="desmume2015"?"desmume2015":"melonds";if(!LS.set("bb2pend:"+g.id,JSON.stringify({path:j.path,save:j.save})))return bad("This browser won't store the backup. Private windows can't.");remember({id:g.id,label:String(g.label).slice(0,40),opts:o,ver:g.ver|0,core});$("err").hidden=true;drawGames();$("mine").scrollIntoView({block:"center"});txt("minenote","Backup from "+String(j.date).slice(0,10)+" is ready. Press Continue to play it. It replaces this browser's save for that game.")}catch{bad("That isn't a backup made by this site, or it's damaged.")}}
@@ -789,10 +842,10 @@ $("restore").onchange=e=>{e.target.files[0]&&restore(e.target.files[0]);e.target
 
 /* ---- the player's team, read from the running game ---- */
 let spots=[],home=0,team=null,looking=null,nextLook=0,misses=0;
-const look=()=>looking||(looking=(async()=>{if(!heap())return;try{spots=await RAM.find(heap,()=>new Promise(r=>setTimeout(r,4)))}catch{spots=[]}misses=spots.length?0:misses+1;nextLook=Date.now()+(spots.length?45000:Math.min(60000,12000*misses))})().finally(()=>looking=null));
+const look=()=>looking||(looking=(async()=>{if(nat)await nat.pull();if(!heap())return;try{spots=await RAM.find(heap,()=>new Promise(r=>setTimeout(r,4)))}catch{spots=[]}misses=spots.length?0:misses+1;nextLook=Date.now()+(spots.length?45000:Math.min(60000,12000*misses))})().finally(()=>looking=null));
 function current(){const H=heap();if(!H)return null;const g={};for(const o of spots)if(RAM.team(H,o)){const k=RAM.key(H,o);(g[k]=g[k]||[]).push(o)}const k=Object.keys(g);if(!k.length)return null;const sure=k.length===1;let best=k.find(x=>g[x].includes(home));if(!best)best=k.sort((a,b)=>g[b].length-g[a].length)[0];if(sure)home=g[best][0];return{at:g[best],sure,team:RAM.team(H,g[best][0])}}
 const brief=t=>t.map(({sp,lv,hp,mx,nick,pid,ck,egg})=>({sp,lv,hp,mx,nick,pid,ck,egg}));
-async function watch(){if(!trading&&Date.now()>nextLook)await look();const c=current(),t=c?brief(c.team):null;if(t&&JSON.stringify(t)!==JSON.stringify(team)){team=t;net.tell({t:"team",team})}}
+async function watch(){if(!trading&&Date.now()>nextLook)await look();else if(nat&&!trading)await nat.pull();const c=current(),t=c?brief(c.team):null;if(t&&JSON.stringify(t)!==JSON.stringify(team)){team=t;net.tell({t:"team",team})}}
 
 /* ---- rooms, through our own server; only the live pictures go straight between players ---- */
 const wsURL=()=>SERVER?SERVER.replace(/\/$/,"")+"/ws":/^https?:$/.test(location.protocol)?location.origin.replace(/^http/,"ws")+"/ws":"";
@@ -842,10 +895,12 @@ async function onDeal(m){const O=$("offer");
  if(m.k==="wait"){deal={id:m.id,state:"offered"};const r=el("div",undefined,"row");r.append(btn("Cancel offer",()=>sayDeal({k:"cancel",id:m.id})));O.replaceChildren(el("h3","Waiting for "+String(m.with).slice(0,20)),el("p","You offered "+label(okTeam([m.give])[0])+" for "+label(okTeam([m.get])[0])+"."),r);O.hidden=false;return}
  if(m.k==="no"){if(m.id===null||(deal&&deal.id===m.id)){line("No trade. "+String(m.why).slice(0,200));if(m.id!==null)endDeal()}return}
  if(!deal||deal.id!==m.id)return m.k==="commit"&&sayDeal({k:"broken",id:m.id});
- if(m.k==="ready"){if(deal.state!=="offered"&&deal.state!=="accepted")return;const D=deal;D.state="ready";O.hidden=true;trading=true;run(false);clearTimeout(stuck);stuck=setTimeout(()=>{if(deal===D){line(D.state==="wrote"?"The connection dropped before the trade was confirmed. Your new Pokémon is in place, but check with your friend before you save.":"The trade was cancelled because the connection dropped.");endDeal()}},90000);line("Trading. Your game is paused for a moment.");await look();if(deal!==D)return;const c=current(),s=m.slot,no=why=>sayDeal({k:"cancel",id:m.id,why});
-  if(!c||!c.sure)return no("the game is in a battle");if(!Number.isInteger(s)||s<0||s>=c.team.length||!same(c.team[s],m.mon))return no("the Pokémon changed");const H=heap(),o=c.at[0]+8+220*s;D.slot=s;D.old=H.slice(o,o+220);D.want=okTeam([m.get])[0];return sayDeal({k:"bytes",id:m.id,data:b64(D.old)})}
- if(m.k==="commit"){if(deal.state==="wrote")return sayDeal({k:"applied",id:m.id});if(deal.state!=="ready"||!deal.old)return sayDeal({k:"broken",id:m.id});let d,g;try{d=un64(m.data);g=d.length===220&&RAM.read(d,0)}catch{}const c=current();if(!g||!same(g,deal.want)||!c||!c.sure||!write(c,deal.slot,deal.old,d))return sayDeal({k:"broken",id:m.id});deal.state="wrote";deal.fresh=d;deal.got=g;return sayDeal({k:"applied",id:m.id})}
- if(m.k==="undo"){const c=current();if(deal.state==="wrote"&&c)write(c,deal.slot,deal.fresh,deal.old);line(String(m.why).slice(0,200));endDeal();watch();return}
+ if(m.k==="ready"){if(deal.state!=="offered"&&deal.state!=="accepted")return;const D=deal;D.state="ready";O.hidden=true;trading=true;run(false);clearTimeout(stuck);stuck=setTimeout(()=>{if(deal===D){line(D.state==="wrote"?"The connection dropped before the trade was confirmed. Your new Pokémon is in place, but check with your friend before you save.":"The trade was cancelled because the connection dropped.");endDeal()}},90000);line("Trading. Your game is paused for a moment.");await look();if(nat)await nat.pull();if(deal!==D)return;const c=current(),s=m.slot,no=why=>sayDeal({k:"cancel",id:m.id,why});
+  if(!heap())return no("the game didn't answer");  if(!c||!c.sure)return no("the game is in a battle");if(!Number.isInteger(s)||s<0||s>=c.team.length||!same(c.team[s],m.mon))return no("the Pokémon changed");const H=heap(),o=c.at[0]+8+220*s;D.slot=s;D.old=H.slice(o,o+220);D.want=okTeam([m.get])[0];return sayDeal({k:"bytes",id:m.id,data:b64(D.old)})}
+ if(m.k==="commit"){if(deal.state==="writing")return;if(deal.state==="wrote")return sayDeal({k:"applied",id:m.id});if(deal.state!=="ready"||!deal.old)return sayDeal({k:"broken",id:m.id});let d,g;try{d=un64(m.data);g=d.length===220&&RAM.read(d,0)}catch{}
+  if(nat){const D=deal;D.state="writing";const ok=await(D.job=(async()=>{await nat.pull();const c=current();if(!g||!same(g,D.want)||!c||!c.sure||!await nat.write(c.at,D.slot,D.old,d))return false;D.state="wrote";D.fresh=d;D.got=g;return true})());if(deal!==D)return;if(!ok){D.state="ready";D.old=null}return sayDeal({k:ok?"applied":"broken",id:m.id})}
+  const c=current();if(!g||!same(g,deal.want)||!c||!c.sure||!write(c,deal.slot,deal.old,d))return sayDeal({k:"broken",id:m.id});deal.state="wrote";deal.fresh=d;deal.got=g;return sayDeal({k:"applied",id:m.id})}
+ if(m.k==="undo"){const D=deal;if(nat){await D.job;await nat.pull()}const c=current();if(D.state==="wrote"&&c)nat?await nat.write(c.at,D.slot,D.fresh,D.old):write(c,D.slot,D.fresh,D.old);line(String(m.why).slice(0,200));endDeal();watch();return}
  if(m.k==="done"){line("Trade complete. You got "+label(deal.got)+". Save your game now.");endDeal();watch()}}
 /* swap one record, only where the expected one still is */
 function write(c,slot,from,to){const H=heap(),n=H.length;const at=c.at.map(a=>a+8+220*slot).filter(o=>Number.isInteger(o)&&o>0&&o+220<=n&&from.every((x,i)=>H[o+i]===x));if(!at.length||at.length!==c.at.length)return false;for(const o of at)H.set(to,o);return true}
@@ -867,9 +922,9 @@ if(matchMedia("(pointer:coarse) and (max-width:820px)").matches)$("phone").hidde
 btns();store.get().then(f=>{if(f&&!game&&!busy){ready(f,"It was still in this browser from last time.",false);txt("hello",myName()?"Welcome back, "+myName():"Welcome back")}});
 {const s=net.seat();if(s&&s.room&&s.key&&wsURL()){Object.assign(net,{on:true,code:s.room,me:s.id,key:s.key});net.connect({t:"join",room:s.room,id:s.id,key:s.key,name:myName()||"Player"})}}
 /* app install */
-let ask=null;const standalone=matchMedia("(display-mode: standalone)").matches||/ BoundlessApp\//.test(navigator.userAgent);$("app").hidden=standalone;if(EXE){$("exe").href=EXE;$("exebox").hidden=false}addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;$("install").hidden=false;$("howto").hidden=true});$("install").onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;$("install").hidden=true};addEventListener("appinstalled",()=>{$("app").hidden=true});
+let ask=null;if(nat)nat.ready();const standalone=matchMedia("(display-mode: standalone)").matches||/ BoundlessApp\//.test(navigator.userAgent);$("app").hidden=standalone;if(EXE){$("exe").href=EXE;$("exebox").hidden=false}addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;$("install").hidden=false;$("howto").hidden=true});$("install").onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;$("install").hidden=true};addEventListener("appinstalled",()=>{$("app").hidden=true});
 if("serviceWorker"in navigator&&isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
-window.BB2={real,idNow:()=>newGame().id,net,watch,current,look,ready,play,begin,state:()=>({team,deal:deal&&deal.state,trading,playing,started,rate:lastFps})};
+window.BB2={real,idNow:()=>newGame().id,net,watch,current,look,ready,play,begin,state:()=>({team,deal:deal&&deal.state,trading,playing,started,rate:lastFps,nat:!!nat})};
 }
 </script>
 </body>

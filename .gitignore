@@ -5,3 +5,7 @@ dist
 *.xdelta
 *.sav
 *.bb2save
+
+desktop/vendor/*
+!desktop/vendor/LICENSE.txt
+!desktop/vendor/SOURCE.txt

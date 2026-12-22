@@ -1,0 +1,6 @@
+The game player in this app is melonDS 1.1, unmodified, by the melonDS team.
+It is free software under the GNU General Public License, version 3 or later. The licence is in LICENSE.txt beside this file.
+
+Program: https://melonds.kuribo64.net/downloads/melonDS-1.1-windows-x86_64.zip
+Source code for exactly this version: https://github.com/melonDS-emu/melonDS/tree/1.1 (tag 1.1)
+Website: https://melonds.kuribo64.net/

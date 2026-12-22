@@ -1,0 +1,14 @@
+name: Native player tests
+on:
+  push:
+    branches: [native]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: for p in koffi playwright-core electron electron-builder; do echo "$p $(npm view $p version)"; done; npm view koffi optionalDependencies dist.unpackedSize
+      - run: powershell -NoProfile -Command "Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion,CurrentHorizontalResolution,CurrentVerticalResolution; Get-CimInstance Win32_Processor | Format-List Name,NumberOfLogicalProcessors; (Get-CimInstance Win32_OperatingSystem).Caption"
+      - run: ls /c/msys64/usr/bin/pacman.exe && /c/msys64/usr/bin/pacman.exe -Sy --noconfirm >/dev/null 2>&1; /c/msys64/usr/bin/pacman.exe -Si mingw-w64-x86_64-mesa | head -20

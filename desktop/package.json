@@ -1,3 +1,21 @@
-{"name":"boundless-black-2","productName":"Boundless Black 2","version":"1.0.0","private":true,"description":"Patch, shuffle and play with friends","author":"Fan project","main":"main.js",
-"scripts":{"start":"electron .","dist":"electron-builder --win --publish never"},
-"build":{"appId":"app.boundless.black2","files":["main.js","config.json","waiting.html","build/icon.png"],"win":{"target":["nsis"],"icon":"build/icon.png"},"nsis":{"oneClick":true,"perMachine":false,"artifactName":"Boundless-Black-2-Setup.exe","createDesktopShortcut":true}}}
+{
+  "name": "boundless-black-2",
+  "productName": "Boundless Black 2",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Patch, shuffle and play with friends",
+  "author": "Fan project",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "melon": "node fetch-melonds.js", "dist": "electron-builder --win --x64 --publish never" },
+  "dependencies": { "koffi": "KOFFI" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0", "playwright-core": "PWCORE" },
+  "build": {
+    "appId": "app.boundless.black2",
+    "files": ["main.js", "config.json", "waiting.html", "build/icon.png", "native/*.js", "!node_modules/koffi/{src,doc,vendor}/**", "!node_modules/koffi/build/koffi/!(win32_x64)/**"],
+    "asarUnpack": ["node_modules/koffi/**", "node_modules/@koromix/**"],
+    "extraResources": [{ "from": "vendor", "to": "melonDS", "filter": ["melonDS.exe", "melonDS.json", "LICENSE.txt", "SOURCE.txt"] }],
+    "npmRebuild": false,
+    "win": { "target": ["nsis"], "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Boundless-Black-2-Setup.exe", "createDesktopShortcut": true }
+  }
+}
