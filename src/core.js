@@ -130,7 +130,7 @@ class Assembler{
   for(const[i,b]of all){const a=fv.getUint32(i*8,true),z=fv.getUint32(i*8+4,true)-a;if(b.length>z){moved.push([i,b]);continue}out.push([a,b]);if(b.length<z){fv.setUint32(i*8+4,a+b.length,true);table=true}}
   if(moved.length){/* files that grew go in the empty space at the end of the game */
    let end=R.f.size,lo=-1;while(end>0&&lo<0){const s0=Math.max(0,end-CH),b=await buf(R.f,s0,end);let k=b.length-1;while(k>=0&&b[k]===255)k--;if(k>=0)lo=s0+k+1;end=s0}
-   let to=lo+0x3ff&~0x1ff,last=to;for(const[i,b]of moved){if(to+b.length>SIZE-512)throw new Say("There's no room in this game file for that many changes.");out.push([to,b]);fv.setUint32(i*8,to,true);fv.setUint32(i*8+4,last=to+b.length,true);to=last+0x1ff&~0x1ff}
+   let to=lo+0x3ff&~0x1ff,last=to;for(const[i,b]of moved){if(i===R.ids["a/0/0/2"])throw new Say("The new text doesn't fit in the game. Try different settings.");if(to+b.length>SIZE-512)throw new Say("There's no room in this game file for that many changes.");out.push([to,b]);fv.setUint32(i*8,to,true);fv.setUint32(i*8+4,last=to+b.length,true);to=last+0x1ff&~0x1ff}
    hv.setUint32(0x80,last,true);head=table=true}
   if(table)out.push([R.fatAt,fat]);if(tab)out.push([tab,this.table]);
   if(head){let c=0xffff;for(let i=0;i<0x15e;i++){c^=h[i];for(let j=0;j<8;j++)c=c&1?c>>>1^0xa001:c>>>1}hv.setUint16(0x15e,c,true);out.push([0,h])}

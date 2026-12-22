@@ -92,7 +92,10 @@ async function it_doTM(ctx){const{mn,log}=ctx,A=(await ctx.code("arm9")).slice()
  for(let n=0;n<95;n++){const f=pal[type(mv[n])];if(f!==undefined)it_w16(A,c+4*it_item(n)+2,f)}
  await ctx.putCode("arm9",A);await ctx.put("a/0/2/5",I.d);
  const X=new Narc((await ctx.file("a/0/0/2")).slice(),0,"a/0/0/2"),D=text(X,63),V=text(X,402),own={},set=new Map();old.forEach((m,n)=>own[m]=D[it_item(n)]);mv.forEach((m,n)=>{const s=own[m]||it_wrap(V[m]||"");if(s)set.set(it_item(n),s)});
- await ctx.put("a/0/0/2",it_pack(X,new Map([[63,it_text(X.d.slice(X.o(63),X.e(63)),set)]])));
+ /* the game only starts if this file stays where it was, so the longest new descriptions are shortened until it fits */
+ const was=X.d.slice(X.o(63),X.e(63));let t=it_text(was,set);
+ for(let k=140;t.length>was.length&&k>=0;k-=5){for(const[i,s]of set)if(s.length>k)set.set(i,s.slice(0,k).replace(/[\s\ufffe]+\S*$/,"").replace(/[,;:]$/,""));t=it_text(was,set)}
+ if(t.length>was.length)it_moved();await ctx.put("a/0/0/2",it_pack(X,new Map([[63,t]])));
  log.push("== TMs ==",...mv.map((m,n)=>"TM"+String(n+1).padStart(2,"0")+": "+mn[old[n]]+" > "+mn[m]),"")}
 
 /* item commands: set item, set amount, call the shared "receive an item" script. ext = the hidden ones also set a flag */
