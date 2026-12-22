@@ -41,7 +41,10 @@ jobs:
       - run: node fetch-melonds.js
       - run: npm run dist
       - run: ls -lR dist | grep -i "setup.exe\|melonds\|koffi\|LICENSE.txt\|SOURCE" ; ls dist/win-unpacked/resources/melonDS
-      - run: node test/app.js "dist/win-unpacked/Boundless Black 2.exe"
+      # install with the real installer, then test what it installed
+      - run: |
+          ./dist/Boundless-Black-2-Setup.exe //S; D="$(cygpath "$LOCALAPPDATA")/Programs"; for i in $(seq 60); do E="$(find "$D" -name 'Boundless Black 2.exe' 2>/dev/null | head -1)"; [ -n "$E" ] && [ -f "$(dirname "$E")/resources/melonDS/melonDS.exe" ] && break; sleep 1; done; sleep 8
+          echo "PASS installed to $E"; node test/app.js "$(cygpath -w "$E")"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: app, path: desktop/test-out }
