@@ -81,7 +81,8 @@ const roll = R => all(R, { t: "roll", r: Object.fromEntries([...R.people].map(([
 const cups = require("./battles.js")({ all, send, leader, rnd });
 setInterval(() => { for (const R of rooms.values()) try { cups.tick(R); } catch (e) { console.error("battle error", e.message); } }, 2000).unref();
 function seat(c, R, id) { const p = R.people.get(id); if (p.c && p.c !== c) { send(p.c, { t: "bye", x: "You joined this room from another window." }); const o = p.c; p.c = null; o.room = null; setTimeout(o.end, 200); } p.c = c; p.left = 0; p.n++; p.away = false; R.idle = 0; c.room = R; c.id = id; send(c, { t: "in", room: R.code, id, key: p.key, name: p.name, ice: ICE }); roll(R); cups.hello(R, c); if (R.soul) send(c, { t: "soul", s: R.soul }); if (R.game) send(c, { t: "go", g: R.game, late: true }); else if (R.pick) send(c, { t: "pick", x: R.pick }); for (const d of R.deals.values()) if (d.state === "commit") pushCommit(R, d); }
-function gone(c) { const R = c.room, p = R && R.people.get(c.id); c.room = null; if (!p || p.c !== c) return; p.c = null; p.left = Date.now(); if (![...R.people.values()].some(x => x.c)) R.idle = Date.now(); for (const d of R.deals.values()) if (d.state !== "commit" && (d.a.id === c.id || d.b.id === c.id)) cancel(R, d, p.name + " lost connection"); roll(R); }
+function gone(c) { const R = c.room, p = R && R.people.get(c.id); c.room = null; if (!p || p.c !== c) return; p.c = null; p.left = Date.now(); for (const x of R.people.values()) if (x.seers && x.seers.delete(c.id)) seen(R, x); if (![...R.people.values()].some(x => x.c)) R.idle = Date.now(); for (const d of R.deals.values()) if (d.state !== "commit" && (d.a.id === c.id || d.b.id === c.id)) cancel(R, d, p.name + " lost connection"); roll(R); }
+const seen = (R, p) => { if (p.seers) { for (const k of p.seers) if (!R.people.get(k)?.c) p.seers.delete(k); send(p.c, { t: "seen", n: p.seers.size }); } };
 function drop(R, id) { const p = R.people.get(id); if (!p) return; for (const d of R.deals.values()) if (d.a.id === id || d.b.id === id) d.state === "commit" ? undo(R, d) : cancel(R, d, p.name + " left"); R.people.delete(id); all(R, { t: "note", x: p.name + " left" }); roll(R); cups.left(R, id); }
 function got(c, m) {
   if (m.t === "ping") return send(c, { t: "pong" });
@@ -115,6 +116,9 @@ function got(c, m) {
   else if (m.t === "away") { me.away = !!m.v; roll(R); }
   else if (m.t === "deal") trade(R, c, me, m);
   else if (m.t === "cup") cups.got(R, c, me, m);
+  /* small pictures of a player's screen, only for friends whose computers can't reach each other directly */
+  else if (m.t === "see") { const k = String(m.k), p = R.people.get(k); if (!p || p === me) return; p.seers = p.seers || new Set(); m.on ? p.seers.add(c.id) : p.seers.delete(c.id); seen(R, p); }
+  else if (m.t === "pic") { const n = Date.now(); if (typeof m.d !== "string" || m.d.length > 16000 || !/^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(m.d) || n - (me.pic || 0) < 300 || !me.seers) return; me.pic = n; for (const k of me.seers) { const p = R.people.get(k); if (p) send(p.c, { t: "pic", from: c.id, d: m.d }); } }
   else if (m.t === "leave") { const id = c.id; c.room = null; me.c = null; drop(R, id); if (!R.people.size) rooms.delete(R.code); }
 }
 
