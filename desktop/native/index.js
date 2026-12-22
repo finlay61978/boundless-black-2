@@ -21,6 +21,7 @@ function setup({ ours, resources }) {
     // screen capture needs a click in the page; the app stands in for it, only for this one function and only for the game's window
     share: again => { if (!p.status()) return; if (again) win32.expose(p.game.hwnd); win.webContents.executeJavaScript("window.BB2share&&window.BB2share()", true).catch(() => {}); },
   };
+  ipcMain.on("bb2-here", (e, origin) => { e.returnValue = typeof origin === "string" && ours(origin); }); // which page may see the functions; each call is checked again below
   ipcMain.handle("bb2", async (e, name, args) => {
     const f = e.senderFrame; if (!win || win.isDestroyed() || e.sender !== win.webContents || !f || f.parent || !ours(f.url)) return { e: "origin" };
     try { return { v: await DO[name](...check(name, args)) }; } catch (x) { if (!x.code) console.error(name, x); return { e: String(x.code || "failed") }; }

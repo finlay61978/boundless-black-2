@@ -11,7 +11,7 @@ const ours = u => { try { return new URL(u).origin === HOME.origin; } catch { re
 const outside = u => { if (/^https:\/\//.test(u)) shell.openExternal(u); };
 function open() {
   win = new BrowserWindow({ width: 1366, height: 860, minWidth: 480, minHeight: 600, backgroundColor: "#173540", icon: path.join(__dirname, "build/icon.png"),
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, ...(native ? { preload: native.preload, additionalArguments: ["--bb2-origin=" + HOME.origin] } : {}) } });
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, ...(native ? { preload: native.preload } : {}) } });
   if (native) native.attach(win);
   const c = win.webContents; c.setUserAgent(c.getUserAgent() + " BoundlessApp/" + app.getVersion());
   c.setWindowOpenHandler(({ url }) => { outside(url); return { action: "deny" }; });

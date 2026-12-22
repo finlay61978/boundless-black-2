@@ -48,7 +48,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: Boundless-Black-2-Setup-test, path: desktop/dist/Boundless-Black-2-Setup.exe }
-  relaunch:
+  relaunch: # the page must get the fast player on every start, with its service worker already running
     runs-on: windows-latest
     timeout-minutes: 12
     defaults: { run: { working-directory: desktop, shell: bash } }
