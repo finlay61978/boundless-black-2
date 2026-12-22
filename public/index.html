@@ -817,7 +817,7 @@ function drawGames(){const l=gamesList().slice(0,5);$("mine").hidden=!l.length||
 
 /* ---- playing ---- */
 /* nat is the fast player inside the Windows app (src/native.js). It is null in a browser, where nothing changes. */
-const nat=window.BB2Fast?window.BB2Fast({$,el,txt,line,LS,b64,un64,running:()=>started,inRoom:()=>net.on,over:()=>{started=false},remember}):null;
+const nat=window.BB2Fast?window.BB2Fast({$,el,txt,line:(...a)=>line(...a),LS,b64,un64,running:()=>started,inRoom:()=>net.on,over:()=>{started=false},remember}):null;
 const emu=()=>window.EJS_emulator,gm=()=>emu()&&emu().gameManager,heap=()=>nat?nat.ram:emu()&&emu().Module&&emu().Module.HEAPU8,run=on=>{if(nat)return nat.run(on);try{gm().toggleMainLoop(on?1:0)}catch{}};
 let now=null,lastFps=null;
 /* after about 30 seconds of silence browsers switch to a rough stand-in audio clock, and the game follows it at 65% speed. An inaudible tone prevents that, including when the game is muted. */
