@@ -4,7 +4,7 @@ const { ipcMain, session, app } = require("electron"), path = require("path"), {
 /** ours(url): is this our site? Returns null where the player can't run. */
 function setup({ ours, resources }) {
   if (process.platform !== "win32" || process.arch !== "x64") return null;
-  let win32, info; try { win32 = require("./win32"); info = require(path.join(resources, "melonDS.json")); } catch (e) { console.error("fast player unavailable:", e.message); return null; }
+  let win32, info; try { win32 = require("./win32"); info = require(path.join(resources, "melonDS.json")); } catch (e) { global.bb2why = e.message; console.error("fast player unavailable:", e.message); return null; }
   const p = new Player({ root: path.join(app.getPath("userData"), "player"), source: path.join(resources, "melonDS.exe"), sha: info.exe, win32 });
   let win = null, me = 0;
   const send = m => { if (win && !win.isDestroyed()) win.webContents.send("bb2", m); };

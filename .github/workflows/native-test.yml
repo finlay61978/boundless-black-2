@@ -7,7 +7,7 @@ permissions:
 concurrency: { group: native-tests, cancel-in-progress: true }
 jobs:
   player:
-    strategy: { fail-fast: false, matrix: { mode: [software, gl] } }
+    strategy: { fail-fast: false, matrix: { mode: [software, gl, times] } }
     runs-on: windows-latest
     timeout-minutes: 25
     defaults: { run: { working-directory: desktop, shell: bash } }
